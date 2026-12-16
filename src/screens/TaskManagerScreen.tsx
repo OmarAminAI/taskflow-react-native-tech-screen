@@ -66,7 +66,6 @@ export function TaskManagerScreen() {
   const [pureBlack, setPureBlack] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
 
-  const [selectedDashboardDate, setSelectedDashboardDate] = useState<string | null>(null);
   const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
 
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -333,16 +332,10 @@ export function TaskManagerScreen() {
                   <DashboardView
                     tasks={tasks}
                     todayIso={todayIso}
-                    selectedDate={selectedDashboardDate}
                     colors={colors}
-                    onToggleDate={(iso) => {
-                      triggerSelectionHaptic(hapticsEnabled);
-                      setSelectedDashboardDate((prev) =>
-                        prev === iso ? null : iso,
-                      );
-                    }}
-                    onClearDate={() => setSelectedDashboardDate(null)}
-                    onDrillToTasks={handleDrillToTasks}
+                    onDrillToTasks={(nextFilter, nextPriority, nextDate) =>
+                      handleDrillToTasks(nextFilter, nextPriority, null, nextDate)
+                    }
                   />
                 )}
 

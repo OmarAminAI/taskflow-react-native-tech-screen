@@ -1,0 +1,117 @@
+import type { Task, TaskCategory, TaskPriority } from '../types/task';
+
+export const CATEGORIES: readonly TaskCategory[] = ['Work', 'Personal', 'Design', 'Health'] as const;
+
+export const PRIORITIES: readonly TaskPriority[] = ['Low', 'Medium', 'High'] as const;
+
+export const PRIORITY_RANK: Record<TaskPriority, number> = {
+  High: 0,
+  Medium: 1,
+  Low: 2,
+};
+
+export const MAX_TASK_LENGTH = 160;
+export const CHAR_COUNTER_THRESHOLD = 130;
+export const UNDO_TIMEOUT_MS = 3500;
+
+/** Formats a Date as local YYYY-MM-DD without UTC timezone drift. */
+export function formatIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function addDaysIso(baseIso: string, offsetDays: number): string {
+  const [y, m, d] = baseIso.split('-').map(Number);
+  return formatIsoDate(new Date(y, m - 1, d + offsetDays));
+}
+
+export function getTodayIso(): string {
+  return formatIsoDate(new Date());
+}
+
+/**
+ * Seeds realistic sample tasks anchored relative to today so the SloshGauge,
+ * WeeklyParticleChart, and CalendarGrid are immediately populated on first launch.
+ */
+export function createInitialTasks(todayIso: string = getTodayIso()): Task[] {
+  const twoDaysAgo = addDaysIso(todayIso, -2);
+  const yesterday = addDaysIso(todayIso, -1);
+  const inTwoDays = addDaysIso(todayIso, 2);
+
+  return [
+    {
+      id: 'seed-1',
+      description: 'Review Chapter One tech screen requirements',
+      completed: true,
+      category: 'Work',
+      priority: 'High',
+      dueDate: twoDaysAgo,
+      createdAt: 1,
+    },
+    {
+      id: 'seed-2',
+      description: 'Finalize design system tokens',
+      completed: true,
+      category: 'Design',
+      priority: 'Medium',
+      dueDate: twoDaysAgo,
+      createdAt: 2,
+    },
+    {
+      id: 'seed-3',
+      description: 'Morning mobility & stretch',
+      completed: true,
+      category: 'Health',
+      priority: 'Low',
+      dueDate: yesterday,
+      createdAt: 3,
+    },
+    {
+      id: 'seed-4',
+      description: 'Draft component prop interfaces',
+      completed: false,
+      category: 'Work',
+      priority: 'High',
+      dueDate: yesterday,
+      createdAt: 4,
+    },
+    {
+      id: 'seed-5',
+      description: 'Integrate ContextMeter & SloshGauge',
+      completed: true,
+      category: 'Design',
+      priority: 'High',
+      dueDate: todayIso,
+      createdAt: 5,
+    },
+    {
+      id: 'seed-6',
+      description: 'Add SpringCheck completion animation',
+      completed: false,
+      category: 'Work',
+      priority: 'High',
+      dueDate: todayIso,
+      createdAt: 6,
+    },
+    {
+      id: 'seed-7',
+      description: 'Evening 30-minute run',
+      completed: false,
+      category: 'Health',
+      priority: 'Low',
+      dueDate: todayIso,
+      createdAt: 7,
+    },
+    {
+      id: 'seed-8',
+      description: 'Write Jest component tests',
+      completed: false,
+      category: 'Work',
+      priority: 'Medium',
+      dueDate: inTwoDays,
+      createdAt: 8,
+    },
+  ];
+}

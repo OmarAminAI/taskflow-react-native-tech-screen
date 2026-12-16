@@ -140,15 +140,27 @@ describe('TaskManagerScreen', () => {
     expect(queryByText('Write Jest component tests')).toBeNull();
   });
 
-  it('navigates to Dashboard via BottomDock, renders sparkline metric cards, and drills down to Tasks', () => {
-    const { getByLabelText, getByText } = renderApp();
+  it('navigates to Dashboard via BottomDock, scopes by day, and drills down to Tasks', () => {
+    const { getAllByLabelText, getByLabelText, getByText, queryByText } = renderApp();
 
     fireEvent.press(getByLabelText('Dashboard'));
-    expect(getByText('Total Tasks')).toBeTruthy();
-    expect(getByText('Completion')).toBeTruthy();
-    expect(getByText('Active Tasks')).toBeTruthy();
+    expect(getByText('Context Meter')).toBeTruthy();
+    expect(getByText('Weekly Activity')).toBeTruthy();
 
-    // Tap High Priority metric card to drill down to filtered Tasks
+    // Scope Dashboard to today via WeeklySparklineChart / CalendarGrid day tap
+    const todayIso = new Date();
+    const mm = String(todayIso.getMonth() + 1).padStart(2, '0');
+    const dd = String(todayIso.getDate()).padStart(2, '0');
+    const iso = `${todayIso.getFullYear()}-${mm}-${dd}`;
+    fireEvent.press(getAllByLabelText(`${iso}: 1 of 3 tasks done`)[0]);
+    expect(getByText(`Viewing: ${iso}`)).toBeTruthy();
+    expect(getByText('Day Total')).toBeTruthy();
+
+    // Clear day scope back to All-Time
+    fireEvent.press(getByLabelText('Show all days'));
+    expect(queryByText(`Viewing: ${iso}`)).toBeNull();
+
+    // Tap High Priority KPI card to drill down to filtered Tasks
     fireEvent.press(getByLabelText('High Priority: 2'));
     expect(getByText('Add SpringCheck completion animation')).toBeTruthy();
   });

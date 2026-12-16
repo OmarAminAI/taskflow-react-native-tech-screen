@@ -13,8 +13,12 @@ A clean, tactile **Task Manager** mobile and web application built with **Expo**
 - **Today Progress Bottle (`SloshGauge`):** Live animated liquid tank meter on the `Tasks` view tracking Today's completion percentage.
 - **Filter & Sort:** Animated `All | Active | Done` segmented tabs with live counts, plus a collapsible **Sort** (`Newest`, `Priority`, `Due Date`), **Priority**, and **Category Tag** filter drawer.
 
-### Interactive Analytics (`Dashboard` View)
-- **Metric Cards with Sparklines:** `Total Tasks`, `Completion`, `Active Tasks`, and `High Priority` cards with live 7-day SVG area+line sparklines and tap-to-drill-down filtering into `Tasks`.
+### Interactive Analytics & Calendar (`Dashboard` View)
+- **Context Meter:** 40-mark segmented radial dial with an expandable category breakdown and pin-to-filter interaction.
+- **2×2 Interactive KPI Grid:** `Total Tasks`, `Active`, `Done`, and `High Priority` cards that drill straight into the filtered `Tasks` view on tap.
+- **Weekly Activity Sparkline Chart:** 7-day SVG area+line sparkline (`Su`–`Sa`) with `←` / `→` week navigation and interactive day nodes.
+- **Monthly Calendar Grid:** Each day displays its task count and a rectangular vertical completion pole (theme-colored bottom fill for completed tasks, muted gray track on top for active/missed tasks).
+- **Day-Scoped Inspection:** Tapping any day in the Weekly Chart or Calendar scopes `ContextMeter` and the KPI Grid to that specific day's tasks.
 
 ### Appearance & Settings (`Settings` View)
 - Accessible from the top-right gear icon.
@@ -43,7 +47,10 @@ src/
 │   ├── FilterBar.tsx          # Sliding status tabs + collapsible Sort/Priority/Tag drawer
 │   ├── TaskItem.tsx           # Task card with SpringCheck & delete action
 │   ├── SpringCheck.tsx        # Animated checkbox + strikethrough
-│   ├── DashboardView.tsx      # Metric cards with 7-day SVG sparklines
+│   ├── ContextMeter.tsx       # Segmented radial dial + category breakdown
+│   ├── WeeklySparklineChart.tsx # 7-day SVG sparkline chart with week navigation
+│   ├── CalendarGrid.tsx       # Monthly grid with theme-colored completion poles
+│   ├── DashboardView.tsx      # Day-scoped Dashboard layout
 │   ├── SettingsView.tsx       # Mode, 9-theme grid, AMOLED/Haptics, Clear Data, Credits
 │   ├── EmptyState.tsx         # Context-aware empty state
 │   ├── OptionChip.tsx         # Shared pill chip for TaskInput and FilterBar

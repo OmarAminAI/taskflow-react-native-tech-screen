@@ -53,6 +53,7 @@ src/
 │   ├── DashboardView.tsx      # Day-scoped Dashboard layout
 │   ├── SettingsView.tsx       # Mode, 9-theme grid, AMOLED/Haptics, Clear Data, Credits
 │   ├── EmptyState.tsx         # Context-aware empty state
+│   ├── OptionChip.tsx         # Shared pill chip for TaskInput and FilterBar
 │   └── UndoToast.tsx          # 3.5s Undo banner
 └── screens/TaskManagerScreen.tsx
 ```
@@ -64,6 +65,7 @@ src/
 | Library | Purpose |
 |---|---|
 | `expo` & `react-native` | Cross-platform mobile & web runtime |
+| `expo-status-bar` | Theme-aware status bar styling |
 | `@expo/vector-icons` | UI icons (`Ionicons`) for settings, filters, tags, calendar, and delete |
 | `expo-haptics` | Tactile feedback on task actions and navigation (gracefully no-ops on Web) |
 | `react-native-safe-area-context` | Safe area insets for notched iOS and Android devices |

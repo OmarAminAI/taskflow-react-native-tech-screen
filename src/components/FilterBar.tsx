@@ -17,6 +17,7 @@ import type {
   TaskPriority,
   ThemeColors,
 } from '../types/task';
+import { OptionChip } from './OptionChip';
 
 interface FilterBarProps {
   filter: TaskFilter;
@@ -181,115 +182,46 @@ export function FilterBar({
             },
           ]}
         >
-          <Pressable
+          <OptionChip
+            label={SORT_LABELS[sortBy]}
+            selected={sortBy !== 'newest'}
+            bold
+            colors={colors}
             onPress={onCycleSort}
-            accessibilityRole="button"
-            accessibilityLabel={SORT_LABELS[sortBy]}
-            style={[
-              styles.chip,
-              {
-                backgroundColor:
-                  sortBy !== 'newest' ? colors.accent : 'transparent',
-                borderColor:
-                  sortBy !== 'newest' ? colors.accent : colors.hairline,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                {
-                  color: sortBy !== 'newest' ? colors.accentFg : colors.ink,
-                  fontWeight: '600',
-                },
-              ]}
-            >
-              {SORT_LABELS[sortBy]}
-            </Text>
-          </Pressable>
+          />
 
-          {PRIORITIES.map((pri) => {
-            const active = priorityFilter === pri;
-            return (
-              <Pressable
-                key={pri}
-                onPress={() => onTogglePriority(pri)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? colors.accent : 'transparent',
-                    borderColor: active ? colors.accent : colors.hairline,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: active ? colors.accentFg : colors.midGray },
-                  ]}
-                >
-                  {pri}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {PRIORITIES.map((pri) => (
+            <OptionChip
+              key={pri}
+              label={pri}
+              selected={priorityFilter === pri}
+              colors={colors}
+              onPress={() => onTogglePriority(pri)}
+            />
+          ))}
 
-          {CATEGORIES.map((cat) => {
-            const active = categoryFilter === cat;
-            return (
-              <Pressable
-                key={cat}
-                onPress={() => onToggleCategory(cat)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? colors.accent : 'transparent',
-                    borderColor: active ? colors.accent : colors.hairline,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.dot,
-                    { backgroundColor: colors.categories[cat] },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: active ? colors.accentFg : colors.ink },
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {CATEGORIES.map((cat) => (
+            <OptionChip
+              key={cat}
+              label={cat}
+              selected={categoryFilter === cat}
+              dotColor={colors.categories[cat]}
+              colors={colors}
+              onPress={() => onToggleCategory(cat)}
+            />
+          ))}
         </View>
       )}
 
       {dateFilter && (
         <View style={styles.subRow}>
-          <Pressable
+          <OptionChip
+            label={`Date: ${dateFilter} ×`}
+            selected={false}
+            bold
+            colors={colors}
             onPress={onClearDateFilter}
-            accessibilityRole="button"
-            accessibilityLabel={`Clear date filter ${dateFilter}`}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: colors.paper,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <Text style={[styles.chipText, { color: colors.ink }]}>
-              Date: {dateFilter} ×
-            </Text>
-          </Pressable>
+          />
         </View>
       )}
     </View>
@@ -356,23 +288,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-  },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADII.pill,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: '500',
   },
 });

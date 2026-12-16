@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { formatShortDate } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
 import type { Task, ThemeColors } from '../types/task';
 import { SpringCheck } from './SpringCheck';
@@ -96,7 +97,7 @@ export function TaskItem({ task, colors, onToggle, onDelete }: TaskItemProps) {
             </Text>
             <Text style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
             <Text style={[styles.metaText, { color: colors.midGray }]}>
-              {task.dueDate.slice(5)}
+              {formatShortDate(task.dueDate)}
             </Text>
           </View>
         </View>
@@ -112,7 +113,7 @@ export function TaskItem({ task, colors, onToggle, onDelete }: TaskItemProps) {
           { opacity: pressed ? 0.65 : 1 },
         ]}
       >
-        <Ionicons name="trash-outline" size={18} color={colors.ember} />
+        <Ionicons name="trash-outline" size={18} color={colors.danger} />
       </Pressable>
     </Animated.View>
   );

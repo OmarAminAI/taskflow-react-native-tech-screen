@@ -5,7 +5,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  UIManager,
   useColorScheme,
   View,
 } from 'react-native';
@@ -23,6 +22,7 @@ import { TaskItem } from '../components/TaskItem';
 import { UndoToast } from '../components/UndoToast';
 import {
   createInitialTasks,
+  formatShortDate,
   getTodayIso,
   PRIORITY_RANK,
   UNDO_TIMEOUT_MS,
@@ -40,13 +40,6 @@ import type {
   ThemeId,
 } from '../types/task';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../utils/haptics';
-
-if (
-  Platform.OS === 'android' &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 const SORT_CYCLE: readonly SortOption[] = ['newest', 'priority', 'dueDate'];
 
@@ -137,27 +130,33 @@ export function TaskManagerScreen() {
     );
   };
 
+  const clearPendingUndo = () => {
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setPendingUndo(null);
+  };
+
   const handleDeleteTask = (id: string) => {
+    const index = tasks.findIndex((t) => t.id === id);
+    if (index === -1) return;
+
     triggerLightHaptic(hapticsEnabled);
-    setTasks((prev) => {
-      const index = prev.findIndex((t) => t.id === id);
-      if (index === -1) return prev;
-      const removed = prev[index];
-      setPendingUndo({ task: removed, index });
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-      undoTimerRef.current = setTimeout(() => {
-        setPendingUndo(null);
-      }, UNDO_TIMEOUT_MS);
-      return [...prev.slice(0, index), ...prev.slice(index + 1)];
-    });
+    const removed = tasks[index];
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+    setPendingUndo({ task: removed, index });
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => {
+      setPendingUndo(null);
+    }, UNDO_TIMEOUT_MS);
   };
 
   const handleUndoDelete = () => {
     if (!pendingUndo) return;
     triggerLightHaptic(hapticsEnabled);
     const { task, index } = pendingUndo;
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    setPendingUndo(null);
+    clearPendingUndo();
     setTasks((prev) => {
       const insertAt = Math.min(index, prev.length);
       return [...prev.slice(0, insertAt), task, ...prev.slice(insertAt)];
@@ -167,11 +166,12 @@ export function TaskManagerScreen() {
   const handleDrillToTasks = (
     nextFilter: TaskFilter,
     nextPriority: TaskPriority | null,
+    nextCategory: TaskCategory | null,
     nextDate: string | null,
   ) => {
     setFilter(nextFilter);
     setPriorityFilter(nextPriority);
-    setCategoryFilter(null);
+    setCategoryFilter(nextCategory);
     setDateFilter(nextDate);
     switchView('tasks');
   };
@@ -271,7 +271,7 @@ export function TaskManagerScreen() {
                     <SloshGauge
                       completedToday={completedToday}
                       totalToday={todayTasks.length}
-                      todayLabel={todayIso.slice(5)}
+                      todayLabel={formatShortDate(todayIso)}
                       colors={colors}
                     />
 
@@ -366,10 +366,12 @@ export function TaskManagerScreen() {
                     onToggleHaptics={() => setHapticsEnabled((prev) => !prev)}
                     onClearCompleted={() => {
                       triggerLightHaptic(hapticsEnabled);
+                      clearPendingUndo();
                       setTasks((prev) => prev.filter((t) => !t.completed));
                     }}
                     onClearAll={() => {
                       triggerLightHaptic(hapticsEnabled);
+                      clearPendingUndo();
                       setTasks([]);
                     }}
                   />

@@ -58,7 +58,7 @@ export function resolveThemeColors(
     hairline: isDark ? 'rgba(255,255,255,0.11)' : 'rgba(10,10,10,0.09)',
     accent,
     accentFg,
-    ember: isDark ? '#ef4444' : '#e7000b',
+    danger: isDark ? '#ef4444' : '#e7000b',
     poleFill,
     poleTrack: isDark ? '#27272a' : '#e4e4e7',
     categories: isDark ? CATEGORY_COLORS_DARK : CATEGORY_COLORS_LIGHT,

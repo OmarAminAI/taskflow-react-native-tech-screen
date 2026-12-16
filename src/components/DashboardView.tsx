@@ -1,7 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatShortDate } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
-import type { Task, TaskFilter, TaskPriority, ThemeColors } from '../types/task';
+import type {
+  Task,
+  TaskCategory,
+  TaskFilter,
+  TaskPriority,
+  ThemeColors,
+} from '../types/task';
 import { CalendarGrid } from './CalendarGrid';
 import { ContextMeter } from './ContextMeter';
 import { WeeklyParticleChart } from './WeeklyParticleChart';
@@ -16,6 +23,7 @@ interface DashboardViewProps {
   onDrillToTasks: (
     filter: TaskFilter,
     priority: TaskPriority | null,
+    category: TaskCategory | null,
     date: string | null,
   ) => void;
 }
@@ -48,22 +56,22 @@ export function DashboardView({
     {
       label: selectedDate ? 'Day Total' : 'Total Tasks',
       value: total,
-      onPress: () => onDrillToTasks('all', null, selectedDate),
+      onPress: () => onDrillToTasks('all', null, null, selectedDate),
     },
     {
       label: selectedDate ? 'Day Active' : 'Active',
       value: active,
-      onPress: () => onDrillToTasks('active', null, selectedDate),
+      onPress: () => onDrillToTasks('active', null, null, selectedDate),
     },
     {
       label: selectedDate ? 'Day Done' : 'Done',
       value: done,
-      onPress: () => onDrillToTasks('done', null, selectedDate),
+      onPress: () => onDrillToTasks('done', null, null, selectedDate),
     },
     {
       label: 'High Priority',
       value: highActive,
-      onPress: () => onDrillToTasks('active', 'High', selectedDate),
+      onPress: () => onDrillToTasks('active', 'High', null, selectedDate),
     },
   ];
 
@@ -97,8 +105,9 @@ export function DashboardView({
 
       <ContextMeter
         tasks={scopedTasks}
-        scopeLabel={selectedDate ? selectedDate.slice(5) : undefined}
+        scopeLabel={selectedDate ? formatShortDate(selectedDate) : undefined}
         colors={colors}
+        onFilterCategory={(cat) => onDrillToTasks('all', null, cat, selectedDate)}
       />
 
       <View style={styles.kpiGrid}>
@@ -141,7 +150,7 @@ export function DashboardView({
         selectedDate={selectedDate}
         colors={colors}
         onSelectDate={onToggleDate}
-        onOpenDayInTasks={(iso) => onDrillToTasks('all', null, iso)}
+        onOpenDayInTasks={(iso) => onDrillToTasks('all', null, null, iso)}
       />
     </View>
   );

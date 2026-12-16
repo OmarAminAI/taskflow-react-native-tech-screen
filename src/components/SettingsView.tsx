@@ -241,10 +241,10 @@ export function SettingsView({
           }
           style={[styles.actionRow, { borderColor: colors.hairline }]}
         >
-          <Text style={[styles.actionText, { color: colors.ember }]}>
+          <Text style={[styles.actionText, { color: colors.danger }]}>
             {confirmClearAll ? 'Tap again to confirm' : 'Clear all tasks'}
           </Text>
-          <Text style={[styles.actionMeta, { color: colors.ember }]}>Reset</Text>
+          <Text style={[styles.actionMeta, { color: colors.danger }]}>Reset</Text>
         </Pressable>
       </View>
 

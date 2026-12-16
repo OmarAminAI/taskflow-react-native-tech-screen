@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatIsoDate } from '../constants/tasks';
+import { formatIsoDate, parseIsoDate, WEEKDAYS } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
 import type { Task, ThemeColors } from '../types/task';
 
@@ -29,8 +29,6 @@ const MONTH_NAMES = [
   'December',
 ] as const;
 
-const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
-
 /**
  * Monthly calendar grid where each day displays its task count and a rectangular
  * vertical completion pole (theme-colored bottom fill for completed, gray track on top).
@@ -43,9 +41,9 @@ export function CalendarGrid({
   onSelectDate,
   onOpenDayInTasks,
 }: CalendarGridProps) {
-  const [initialYear, initialMonth] = todayIso.split('-').map(Number);
-  const [year, setYear] = useState(initialYear);
-  const [monthIndex, setMonthIndex] = useState(initialMonth - 1);
+  const initialDate = parseIsoDate(todayIso);
+  const [year, setYear] = useState(initialDate.getFullYear());
+  const [monthIndex, setMonthIndex] = useState(initialDate.getMonth());
 
   const firstWeekday = new Date(year, monthIndex, 1).getDay();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();

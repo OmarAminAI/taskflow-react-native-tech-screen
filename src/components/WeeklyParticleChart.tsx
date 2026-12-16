@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatIsoDate } from '../constants/tasks';
+import { formatIsoDate, formatShortDate, parseIsoDate, WEEKDAYS } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
 import type { Task, ThemeColors } from '../types/task';
 
@@ -13,7 +13,6 @@ interface WeeklyParticleChartProps {
   onSelectDate: (iso: string) => void;
 }
 
-const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 const TUBE_HEIGHT = 86;
 
 function GlassSandTube({
@@ -169,8 +168,7 @@ export function WeeklyParticleChart({
 }: WeeklyParticleChartProps) {
   const [weekOffset, setWeekOffset] = useState(0);
 
-  const [y, m, d] = todayIso.split('-').map(Number);
-  const todayDate = new Date(y, m - 1, d);
+  const todayDate = parseIsoDate(todayIso);
   const sunday = new Date(
     todayDate.getFullYear(),
     todayDate.getMonth(),
@@ -188,14 +186,14 @@ export function WeeklyParticleChart({
     return {
       iso,
       dayNumber: date.getDate(),
-      label: WEEKDAY_LABELS[i],
+      label: WEEKDAYS[i],
       total: dayTasks.length,
       done: dayTasks.filter((t) => t.completed).length,
     };
   });
 
   const maxTotal = Math.max(1, ...days.map((day) => day.total));
-  const rangeLabel = `${days[0].iso.slice(5)} – ${days[6].iso.slice(5)}`;
+  const rangeLabel = `${formatShortDate(days[0].iso)} – ${formatShortDate(days[6].iso)}`;
 
   return (
     <View

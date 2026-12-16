@@ -12,11 +12,13 @@ import {
   addDaysIso,
   CATEGORIES,
   CHAR_COUNTER_THRESHOLD,
+  formatShortDate,
   MAX_TASK_LENGTH,
   PRIORITIES,
 } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
 import type { TaskCategory, TaskPriority, ThemeColors } from '../types/task';
+import { OptionChip } from './OptionChip';
 
 interface TaskInputProps {
   todayIso: string;
@@ -139,7 +141,7 @@ export function TaskInput({ todayIso, colors, onAddTask }: TaskInputProps) {
           />
           {hasCustomDate && (
             <Text style={[styles.dateBadgeText, { color: colors.accentFg }]}>
-              {dueDate.slice(5)}
+              {formatShortDate(dueDate)}
             </Text>
           )}
         </Pressable>
@@ -168,69 +170,28 @@ export function TaskInput({ todayIso, colors, onAddTask }: TaskInputProps) {
             TAGS & PRIORITY
           </Text>
           <View style={styles.chipGroup}>
-            {CATEGORIES.map((cat) => {
-              const active = category === cat;
-              return (
-                <Pressable
-                  key={cat}
-                  onPress={() => setCategory(cat)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? colors.accent : 'transparent',
-                      borderColor: active ? colors.accent : colors.hairline,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.chipDot,
-                      { backgroundColor: colors.categories[cat] },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? colors.accentFg : colors.ink },
-                    ]}
-                  >
-                    {cat}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {CATEGORIES.map((cat) => (
+              <OptionChip
+                key={cat}
+                label={cat}
+                selected={category === cat}
+                dotColor={colors.categories[cat]}
+                colors={colors}
+                onPress={() => setCategory(cat)}
+              />
+            ))}
           </View>
 
           <View style={styles.chipGroup}>
-            {PRIORITIES.map((pri) => {
-              const active = priority === pri;
-              return (
-                <Pressable
-                  key={pri}
-                  onPress={() => setPriority(pri)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? colors.accent : 'transparent',
-                      borderColor: active ? colors.accent : colors.hairline,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? colors.accentFg : colors.midGray },
-                    ]}
-                  >
-                    {pri}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {PRIORITIES.map((pri) => (
+              <OptionChip
+                key={pri}
+                label={pri}
+                selected={priority === pri}
+                colors={colors}
+                onPress={() => setPriority(pri)}
+              />
+            ))}
           </View>
         </View>
       )}
@@ -241,33 +202,38 @@ export function TaskInput({ todayIso, colors, onAddTask }: TaskInputProps) {
             DUE DATE (DEFAULTS TO TODAY)
           </Text>
           <View style={styles.chipGroup}>
-            {quickDates.map((qd) => {
-              const active = dueDate === qd.value;
-              return (
-                <Pressable
-                  key={qd.value}
-                  onPress={() => setDueDate(qd.value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? colors.accent : 'transparent',
-                      borderColor: active ? colors.accent : colors.hairline,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? colors.accentFg : colors.ink },
-                    ]}
-                  >
-                    {qd.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {quickDates.map((qd) => (
+              <OptionChip
+                key={qd.value}
+                label={qd.label}
+                selected={dueDate === qd.value}
+                colors={colors}
+                onPress={() => setDueDate(qd.value)}
+              />
+            ))}
+          </View>
+          <View style={styles.dateStepper}>
+            <Pressable
+              onPress={() => setDueDate((d) => addDaysIso(d, -1))}
+              accessibilityRole="button"
+              accessibilityLabel="Previous day"
+              hitSlop={8}
+              style={[styles.stepBtn, { borderColor: colors.hairline }]}
+            >
+              <Ionicons name="chevron-back" size={14} color={colors.midGray} />
+            </Pressable>
+            <Text style={[styles.stepValue, { color: colors.ink }]}>
+              {dueDate}
+            </Text>
+            <Pressable
+              onPress={() => setDueDate((d) => addDaysIso(d, 1))}
+              accessibilityRole="button"
+              accessibilityLabel="Next day"
+              hitSlop={8}
+              style={[styles.stepBtn, { borderColor: colors.hairline }]}
+            >
+              <Ionicons name="chevron-forward" size={14} color={colors.midGray} />
+            </Pressable>
           </View>
         </View>
       )}
@@ -348,22 +314,22 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADII.pill,
-    borderWidth: 1,
+  dateStepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
   },
-  chipDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+  stepBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  chipText: {
+  stepValue: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
 });

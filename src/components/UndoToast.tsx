@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { RADII, SPACING } from '../theme/tokens';
 import type { ThemeColors } from '../types/task';
@@ -10,17 +10,30 @@ interface UndoToastProps {
 }
 
 export function UndoToast({ visible, colors, onUndo }: UndoToastProps) {
-  const anim = useRef(new Animated.Value(0)).current;
+  const [rendered, setRendered] = useState(visible);
+  const anim = useRef(new Animated.Value(visible ? 1 : 0)).current;
 
   useEffect(() => {
+    if (visible) {
+      setRendered(true);
+      Animated.timing(anim, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }).start();
+      return;
+    }
+
     Animated.timing(anim, {
-      toValue: visible ? 1 : 0,
-      duration: 180,
+      toValue: 0,
+      duration: 160,
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => {
+      if (finished) setRendered(false);
+    });
   }, [visible, anim]);
 
-  if (!visible) return null;
+  if (!rendered) return null;
 
   const translateY = anim.interpolate({
     inputRange: [0, 1],

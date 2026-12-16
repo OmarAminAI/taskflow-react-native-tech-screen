@@ -92,7 +92,6 @@ export function SpringCheck({ checked, label, colors }: SpringCheckProps) {
             {
               color: colors.ink,
               opacity: textOpacity,
-              textDecorationLine: checked ? 'line-through' : 'none',
             },
           ]}
         >

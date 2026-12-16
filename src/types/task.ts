@@ -63,7 +63,7 @@ export interface ThemeColors {
   hairline: string;
   accent: string;
   accentFg: string;
-  ember: string;
+  danger: string;
   poleFill: string;
   poleTrack: string;
   categories: Record<TaskCategory, string>;

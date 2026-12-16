@@ -49,10 +49,16 @@ describe('TaskManagerScreen', () => {
     fireEvent.press(addBtn);
     expect(queryByText('   ')).toBeNull();
 
-    // Open Tags & Priority drawer, pick Work + High, then add task
+    // Show 130+ character counter
+    fireEvent.changeText(input, 'a'.repeat(135));
+    expect(getByText('135/160')).toBeTruthy();
+
+    // Open Tags & Priority drawer, pick Work + High, then Date drawer -> Tomorrow
     fireEvent.press(getByLabelText('Select tags and priority'));
     fireEvent.press(getAllByText('Work')[0]);
     fireEvent.press(getAllByText('High')[0]);
+    fireEvent.press(getByLabelText('Select due date'));
+    fireEvent.press(getByText('Tomorrow'));
 
     fireEvent.changeText(input, '  Ship Expo Task Manager  ');
     fireEvent.press(addBtn);
@@ -118,33 +124,66 @@ describe('TaskManagerScreen', () => {
     fireEvent.press(getByText('All (8)'));
     fireEvent.press(getByLabelText('Toggle sort and filters'));
 
+    // Cycle Sort -> Priority
+    fireEvent.press(getByText('Sort: Newest'));
+    expect(getByText('Sort: Priority')).toBeTruthy();
+
+    // Filter by Low Priority
+    fireEvent.press(getAllByText('Low')[0]);
+    expect(getByText('Evening 30-minute run')).toBeTruthy();
+    expect(queryByText('Write Jest component tests')).toBeNull();
+
+    // Clear Low Priority and filter by Health tag
+    fireEvent.press(getAllByText('Low')[0]);
     fireEvent.press(getAllByText('Health')[0]);
     expect(getByText('Evening 30-minute run')).toBeTruthy();
     expect(queryByText('Write Jest component tests')).toBeNull();
   });
 
   it('navigates to Dashboard via BottomDock, scopes by day, and drills down to Tasks', () => {
-    const { getByLabelText, getByText } = renderApp();
+    const { getAllByLabelText, getByLabelText, getByText, queryByText } = renderApp();
 
     fireEvent.press(getByLabelText('Dashboard'));
     expect(getByText('Context Meter')).toBeTruthy();
     expect(getByText('Weekly Sand Chart')).toBeTruthy();
+
+    // Scope Dashboard to today via WeeklyChart / CalendarGrid day tap
+    const todayIso = new Date();
+    const mm = String(todayIso.getMonth() + 1).padStart(2, '0');
+    const dd = String(todayIso.getDate()).padStart(2, '0');
+    const iso = `${todayIso.getFullYear()}-${mm}-${dd}`;
+    fireEvent.press(getAllByLabelText(`${iso}: 1 of 3 tasks done`)[0]);
+    expect(getByText(`Viewing: ${iso}`)).toBeTruthy();
+    expect(getByText('Day Total')).toBeTruthy();
+
+    // Clear day scope back to All-Time
+    fireEvent.press(getByLabelText('Show all days'));
+    expect(queryByText(`Viewing: ${iso}`)).toBeNull();
 
     // Tap High Priority KPI card to drill down to filtered Tasks
     fireEvent.press(getByLabelText('High Priority: 2'));
     expect(getByText('Add SpringCheck completion animation')).toBeTruthy();
   });
 
-  it('opens Settings from top-right gear, switches theme, clears data, and shows credits', () => {
+  it('opens Settings from top-right gear, switches mode/theme/toggles, clears data, and shows credits', () => {
     const { getByLabelText, getByText, queryByText } = renderApp();
 
     fireEvent.press(getByLabelText('Open settings'));
     expect(getByText('Appearance')).toBeTruthy();
     expect(getByText('all Credits to Omar Amin')).toBeTruthy();
 
-    // Switch theme preset
+    // Switch Mode, Theme, Pure black AMOLED, and Haptics
+    fireEvent.press(getByText('Dark'));
+    expect(getByText('✓ Dark')).toBeTruthy();
+
     fireEvent.press(getByLabelText('Ember'));
     expect(getByText('✓ Ember')).toBeTruthy();
+
+    fireEvent(getByLabelText('Pure black AMOLED'), 'valueChange', true);
+    fireEvent(getByLabelText('Haptics'), 'valueChange', false);
+
+    // Clear completed tasks (4 completed initially)
+    fireEvent.press(getByLabelText('Clear completed tasks'));
 
     // 2-tap Clear all tasks
     fireEvent.press(getByLabelText('Clear all tasks'));

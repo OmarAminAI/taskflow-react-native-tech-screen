@@ -10,6 +10,8 @@ export const PRIORITY_RANK: Record<TaskPriority, number> = {
   Low: 2,
 };
 
+export const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
+
 export const MAX_TASK_LENGTH = 160;
 export const CHAR_COUNTER_THRESHOLD = 130;
 export const UNDO_TIMEOUT_MS = 3500;
@@ -22,9 +24,20 @@ export function formatIsoDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function formatShortDate(iso: string): string {
+  return iso.slice(5);
+}
+
 export function addDaysIso(baseIso: string, offsetDays: number): string {
-  const [y, m, d] = baseIso.split('-').map(Number);
-  return formatIsoDate(new Date(y, m - 1, d + offsetDays));
+  const base = parseIsoDate(baseIso);
+  return formatIsoDate(
+    new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays),
+  );
 }
 
 export function getTodayIso(): string {

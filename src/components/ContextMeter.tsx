@@ -16,6 +16,7 @@ interface ContextMeterProps {
   tasks: Task[];
   scopeLabel?: string;
   colors: ThemeColors;
+  onFilterCategory?: (category: TaskCategory) => void;
 }
 
 const DIAL_SEGMENTS = 40;
@@ -24,7 +25,12 @@ const DIAL_SEGMENTS = 40;
  * Native React Native adaptation of React Bits <ContextMeter />.
  * Renders a 40-mark segmented radial dial with expandable category breakdown & pin-to-inspect.
  */
-export function ContextMeter({ tasks, scopeLabel, colors }: ContextMeterProps) {
+export function ContextMeter({
+  tasks,
+  scopeLabel,
+  colors,
+  onFilterCategory,
+}: ContextMeterProps) {
   const [open, setOpen] = useState(true);
   const [pinnedCategory, setPinnedCategory] = useState<TaskCategory | null>(null);
 
@@ -180,9 +186,22 @@ export function ContextMeter({ tasks, scopeLabel, colors }: ContextMeterProps) {
             <Text style={[styles.remainingText, { color: colors.midGray }]}>
               Remaining active
             </Text>
-            <Text style={[styles.remainingText, { color: colors.midGray }]}>
-              {total - completed} {total - completed === 1 ? 'task' : 'tasks'}
-            </Text>
+            {pinnedStat && onFilterCategory ? (
+              <Pressable
+                onPress={() => onFilterCategory(pinnedStat.category)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter tasks by ${pinnedStat.category}`}
+                hitSlop={8}
+              >
+                <Text style={[styles.filterLink, { color: colors.accent }]}>
+                  Filter {pinnedStat.category} →
+                </Text>
+              </Pressable>
+            ) : (
+              <Text style={[styles.remainingText, { color: colors.midGray }]}>
+                {total - completed} {total - completed === 1 ? 'task' : 'tasks'}
+              </Text>
+            )}
           </View>
         </View>
       )}
@@ -272,5 +291,9 @@ const styles = StyleSheet.create({
   },
   remainingText: {
     fontSize: 12,
+  },
+  filterLink: {
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

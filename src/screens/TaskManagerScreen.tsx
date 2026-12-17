@@ -416,6 +416,7 @@ export function TaskManagerScreen() {
                     pureBlack={pureBlack}
                     hapticsEnabled={hapticsEnabled}
                     completedCount={completedCount}
+                    totalCount={tasks.length}
                     colors={colors}
                     onChangeColorMode={(mode) => {
                       triggerSelectionHaptic(hapticsEnabled);

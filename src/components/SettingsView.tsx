@@ -16,6 +16,7 @@ interface SettingsViewProps {
   pureBlack: boolean;
   hapticsEnabled: boolean;
   completedCount: number;
+  totalCount: number;
   colors: ThemeColors;
   onChangeColorMode: (mode: ColorMode) => void;
   onChangeThemeId: (id: ThemeId) => void;
@@ -39,6 +40,7 @@ export function SettingsView({
   pureBlack,
   hapticsEnabled,
   completedCount,
+  totalCount,
   colors,
   onChangeColorMode,
   onChangeThemeId,
@@ -67,6 +69,9 @@ export function SettingsView({
     }
     setModalVisible(false);
   };
+
+  const activeThumb =
+    colors.accent.toLowerCase() === '#fafafa' ? '#111111' : '#ffffff';
 
   const modalTitle =
     confirmAction === 'completed'
@@ -200,8 +205,8 @@ export function SettingsView({
             onValueChange={onTogglePureBlack}
             accessibilityLabel="Pure black AMOLED"
             trackColor={{ false: colors.hairline, true: colors.accent }}
-            thumbColor={pureBlack ? '#ffffff' : '#a1a1aa'}
-            {...({ activeThumbColor: '#ffffff' } as object)}
+            thumbColor={pureBlack ? activeThumb : '#a1a1aa'}
+            {...({ activeThumbColor: activeThumb } as object)}
           />
         </View>
 
@@ -219,8 +224,8 @@ export function SettingsView({
             onValueChange={onToggleHaptics}
             accessibilityLabel="Haptics"
             trackColor={{ false: colors.hairline, true: colors.accent }}
-            thumbColor={hapticsEnabled ? '#ffffff' : '#a1a1aa'}
-            {...({ activeThumbColor: '#ffffff' } as object)}
+            thumbColor={hapticsEnabled ? activeThumb : '#a1a1aa'}
+            {...({ activeThumbColor: activeThumb } as object)}
           />
         </View>
       </View>
@@ -263,9 +268,17 @@ export function SettingsView({
 
         <Pressable
           onPress={() => openConfirmModal('all')}
+          disabled={totalCount === 0}
           accessibilityRole="button"
           accessibilityLabel="Clear all tasks"
-          style={[styles.actionRow, { borderColor: colors.hairline }]}
+          accessibilityState={{ disabled: totalCount === 0 }}
+          style={[
+            styles.actionRow,
+            {
+              borderColor: colors.hairline,
+              opacity: totalCount === 0 ? 0.45 : 1,
+            },
+          ]}
         >
           <Text style={[styles.actionText, { color: colors.danger }]}>
             Clear all tasks
@@ -298,7 +311,7 @@ export function SettingsView({
         animationType="fade"
         onRequestClose={closeConfirmModal}
       >
-        <View style={styles.modalBackdrop}>
+        <View accessibilityViewIsModal style={styles.modalBackdrop}>
           <Pressable
             style={styles.backdropDismiss}
             onPress={closeConfirmModal}
@@ -306,7 +319,6 @@ export function SettingsView({
             accessibilityLabel="Dismiss confirmation"
           />
           <View
-            accessibilityViewIsModal
             style={[
               styles.modalCard,
               {

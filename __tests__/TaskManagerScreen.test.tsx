@@ -96,32 +96,35 @@ describe('TaskManagerScreen', () => {
     jest.useFakeTimers({
       doNotFake: ['nextTick', 'setImmediate', 'requestAnimationFrame', 'cancelAnimationFrame'],
     });
-    const { getByLabelText, getByText, queryByText, unmount } = renderApp();
+    try {
+      const { getByLabelText, getByText, queryByText, unmount } = renderApp();
 
-    const deleteBtn = getByLabelText('Delete task: Evening 30-minute run');
-    fireEvent.press(deleteBtn);
+      const deleteBtn = getByLabelText('Delete task: Evening 30-minute run');
+      fireEvent.press(deleteBtn);
 
-    // Animated exit finishes
-    act(() => {
-      jest.advanceTimersByTime(220);
-    });
+      // Animated exit finishes
+      act(() => {
+        jest.advanceTimersByTime(220);
+      });
 
-    expect(queryByText('Evening 30-minute run')).toBeNull();
-    expect(getByText('Task deleted')).toBeTruthy();
+      expect(queryByText('Evening 30-minute run')).toBeNull();
+      expect(getByText('Task deleted')).toBeTruthy();
 
-    fireEvent.press(getByLabelText('Undo delete'));
-    expect(getByText('Evening 30-minute run')).toBeTruthy();
-    expect(queryByText('Task deleted')).toBeNull();
+      fireEvent.press(getByLabelText('Undo delete'));
+      expect(getByText('Evening 30-minute run')).toBeTruthy();
+      expect(queryByText('Task deleted')).toBeNull();
 
-    // Deleting again and letting 3.5s expire dismisses the toast
-    fireEvent.press(getByLabelText('Delete task: Evening 30-minute run'));
-    act(() => {
-      jest.advanceTimersByTime(220 + UNDO_TIMEOUT_MS + 50);
-    });
-    expect(queryByText('Task deleted')).toBeNull();
+      // Deleting again and letting 3.5s expire dismisses the toast
+      fireEvent.press(getByLabelText('Delete task: Evening 30-minute run'));
+      act(() => {
+        jest.advanceTimersByTime(220 + UNDO_TIMEOUT_MS + 50);
+      });
+      expect(queryByText('Task deleted')).toBeNull();
 
-    unmount();
-    jest.useRealTimers();
+      unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('filters by Active/Done and collapsible Sort/Priority/Tag drawer', () => {
@@ -191,13 +194,19 @@ describe('TaskManagerScreen', () => {
   it('opens Settings from top-right gear, animates theme switches, confirms/cancels clear data, and shows credits', () => {
     const { getByLabelText, getByText, queryByText } = renderApp();
 
+    // Delete a task first so UndoToast is active, then verify Settings clear dismisses it
+    fireEvent.press(getByLabelText('Delete task: Evening 30-minute run'));
+    expect(getByText('Task deleted')).toBeTruthy();
+
     fireEvent.press(getByLabelText('Open settings'));
     expect(getByText('Appearance')).toBeTruthy();
     expect(getByText('all Credits to Omar Amin')).toBeTruthy();
 
-    // Switch Mode, Theme, Pure black AMOLED, and Haptics
+    // Switch Mode (Dark -> Light), Theme, Pure black AMOLED, and Haptics
     fireEvent.press(getByText('Dark'));
     expect(getByText('✓ Dark')).toBeTruthy();
+    fireEvent.press(getByText('Light'));
+    expect(getByText('✓ Light')).toBeTruthy();
 
     timingSpy.mockClear();
     fireEvent.press(getByLabelText('Ember'));
@@ -214,24 +223,30 @@ describe('TaskManagerScreen', () => {
     expect(getByLabelText('Pure black AMOLED').props.value).toBe(true);
     expect(getByLabelText('Haptics').props.value).toBe(false);
 
-    // Cancel clear completed tasks preserves all tasks
+    // Backdrop dismiss and Cancel clear both preserve tasks
     fireEvent.press(getByLabelText('Clear completed tasks'));
     expect(getByText('Clear completed tasks?')).toBeTruthy();
+    fireEvent.press(getByLabelText('Dismiss confirmation'));
+    expect(queryByText('Clear completed tasks?')).toBeNull();
+
+    fireEvent.press(getByLabelText('Clear completed tasks'));
     fireEvent.press(getByLabelText('Cancel clear'));
     expect(queryByText('Clear completed tasks?')).toBeNull();
 
-    // Confirm clear completed tasks removes the 4 completed tasks and disables the button
+    // Confirm clear completed tasks removes the 4 completed tasks, disables button, and clears pendingUndo
     fireEvent.press(getByLabelText('Clear completed tasks'));
     fireEvent.press(getByLabelText('Confirm clear'));
     expect(getByLabelText('Clear completed tasks').props.accessibilityState.disabled).toBe(true);
 
-    // Clear all tasks opens confirmation popup
+    // Clear all tasks opens confirmation popup and disables button once empty
     fireEvent.press(getByLabelText('Clear all tasks'));
     expect(getByText('Clear all tasks?')).toBeTruthy();
     fireEvent.press(getByLabelText('Confirm clear'));
+    expect(getByLabelText('Clear all tasks').props.accessibilityState.disabled).toBe(true);
 
     fireEvent.press(getByLabelText('Go back'));
     expect(getByText('0 of 0 done')).toBeTruthy();
+    expect(queryByText('Task deleted')).toBeNull();
     expect(queryByText('Evening 30-minute run')).toBeNull();
   });
 });

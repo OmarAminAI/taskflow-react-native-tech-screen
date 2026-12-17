@@ -4,7 +4,7 @@ import { Animated } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TaskManagerScreen } from '../src/screens/TaskManagerScreen';
-import { UNDO_TIMEOUT_MS } from '../src/constants/tasks';
+import { formatIsoDate, formatShortDate, UNDO_TIMEOUT_MS } from '../src/constants/tasks';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -163,9 +163,22 @@ describe('TaskManagerScreen', () => {
     expect(getByText('Weekly Activity')).toBeTruthy();
 
     // Navigate WeeklySparklineChart to previous week and rapidly forward 3x / back 2x
+    const todayForWeek = new Date();
+    const prevSun = new Date(
+      todayForWeek.getFullYear(),
+      todayForWeek.getMonth(),
+      todayForWeek.getDate() - todayForWeek.getDay() - 7,
+    );
+    const prevSat = new Date(
+      prevSun.getFullYear(),
+      prevSun.getMonth(),
+      prevSun.getDate() + 6,
+    );
+    const expectedPrevRange = `${formatShortDate(formatIsoDate(prevSun))} – ${formatShortDate(formatIsoDate(prevSat))}`;
+
     timingSpy.mockClear();
     fireEvent.press(getByLabelText('Previous week'));
-    expect(getByText(/0\/0 done/)).toBeTruthy();
+    expect(getByText(new RegExp(expectedPrevRange))).toBeTruthy();
     expect(timingSpy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ toValue: 0, duration: 240, useNativeDriver: true }),

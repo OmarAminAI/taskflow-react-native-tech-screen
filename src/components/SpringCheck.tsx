@@ -54,6 +54,7 @@ export function SpringCheck({ checked, label, colors }: SpringCheckProps) {
   const boxScale = progress.interpolate({
     inputRange: [0, 0.5, 1],
     outputRange: [1, 1.09, 1],
+    extrapolate: 'clamp',
   });
 
   const fillScale = progress.interpolate({

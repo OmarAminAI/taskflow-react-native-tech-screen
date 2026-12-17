@@ -37,6 +37,9 @@ export function TaskItem({
   const exitAnim = useRef(new Animated.Value(1)).current;
   const swipeX = useRef(new Animated.Value(0)).current;
   const isAnimatingOut = useRef(false);
+  const pendingToggleRef = useRef(false);
+  const isPressingDeleteRef = useRef(false);
+  const prevActiveFilterRef = useRef(activeFilter);
   const didSwipeRef = useRef(false);
   const swipeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -57,7 +60,7 @@ export function TaskItem({
   }, [entrance, exitAnim, swipeX]);
 
   const commitToggle = () => {
-    if (isAnimatingOut.current) return;
+    if (isAnimatingOut.current || pendingToggleRef.current) return;
 
     const shouldSlideOutRight = !task.completed && activeFilter === 'active';
     const shouldSlideOutLeft = task.completed && activeFilter === 'done';
@@ -85,6 +88,7 @@ export function TaskItem({
       return;
     }
 
+    pendingToggleRef.current = true;
     Animated.spring(swipeX, {
       toValue: 0,
       friction: 7,
@@ -106,10 +110,12 @@ export function TaskItem({
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, gesture) =>
         !isAnimatingOut.current &&
+        !isPressingDeleteRef.current &&
         Math.abs(gesture.dx) > 6 &&
         Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onMoveShouldSetPanResponder: (_, gesture) =>
         !isAnimatingOut.current &&
+        !isPressingDeleteRef.current &&
         Math.abs(gesture.dx) > 6 &&
         Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onPanResponderTerminationRequest: () => false,
@@ -166,16 +172,24 @@ export function TaskItem({
   const latestRef = useRef({ task, activeFilter, onToggle, commitToggle });
   latestRef.current = { task, activeFilter, onToggle, commitToggle };
 
-  // Reset swipe/exit state when task completion or activeFilter changes to prevent wedged cards
+  // Reset swipe/exit state when task completion or activeFilter changes to prevent wedged cards,
+  // while preserving the spring-back animation when toggling in the All tab.
   useEffect(() => {
-    swipeX.stopAnimation();
+    const filterChanged = prevActiveFilterRef.current !== activeFilter;
+    prevActiveFilterRef.current = activeFilter;
+    pendingToggleRef.current = false;
+
+    if (filterChanged || activeFilter !== 'all' || isAnimatingOut.current) {
+      swipeX.stopAnimation();
+      swipeX.setValue(0);
+    }
     exitAnim.stopAnimation();
     isAnimatingOut.current = false;
-    swipeX.setValue(0);
     exitAnim.setValue(1);
   }, [task.completed, activeFilter, swipeX, exitAnim]);
 
   const handleDeletePress = () => {
+    isPressingDeleteRef.current = false;
     if (isAnimatingOut.current) return;
     isAnimatingOut.current = true;
     Animated.parallel([
@@ -304,12 +318,13 @@ export function TaskItem({
                     { backgroundColor: colors.categories[task.category] },
                   ]}
                 />
-                <Text style={[styles.metaText, { color: colors.midGray }]}>
+                <Text selectable={false} style={[styles.metaText, { color: colors.midGray }]}>
                   {task.category}
                 </Text>
               </View>
-              <Text style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
+              <Text selectable={false} style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
               <Text
+                selectable={false}
                 style={[
                   styles.metaText,
                   {
@@ -323,8 +338,8 @@ export function TaskItem({
               >
                 {task.priority}
               </Text>
-              <Text style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
-              <Text style={[styles.metaText, { color: colors.midGray }]}>
+              <Text selectable={false} style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
+              <Text selectable={false} style={[styles.metaText, { color: colors.midGray }]}>
                 {formatShortDate(task.dueDate)}
               </Text>
             </View>
@@ -332,6 +347,13 @@ export function TaskItem({
         </Pressable>
 
         <Pressable
+          unstable_pressDelay={0}
+          onPressIn={() => {
+            isPressingDeleteRef.current = true;
+          }}
+          onPressOut={() => {
+            isPressingDeleteRef.current = false;
+          }}
           onPress={handleDeletePress}
           accessibilityRole="button"
           accessibilityLabel={`Delete task: ${task.description}`}

@@ -100,77 +100,147 @@ describe('TaskManagerScreen', () => {
 
     expect(getByText('4 of 8 done')).toBeTruthy();
 
-    // Active task renders green Completed flag backdrop; short swipe (< 80px) snaps back without toggling
-    const swipeCard = (card: ReturnType<typeof getByTestId>, dx: number) => {
-      const makeTouchEvent = (x: number, timestamp: number, active: boolean) => ({
-        nativeEvent: { pageX: x, pageY: 0, timestamp, touches: active ? [{ pageX: x, pageY: 0 }] : [] },
-        touchHistory: {
-          mostRecentTimeStamp: timestamp,
-          numberActiveTouches: active ? 1 : 0,
-          indexOfSingleActiveTouch: 0,
-          touchBank: [
-            {
-              touchActive: active,
-              startTimeStamp: 0,
-              currentTimeStamp: timestamp,
-              startPageX: 0,
-              startPageY: 0,
-              previousPageX: 0,
-              previousPageY: 0,
-              currentPageX: x,
-              currentPageY: 0,
-            },
-          ],
-        },
-      });
+    // Helper to simulate PanResponder gestures with monotonically increasing timestamps
+    let nextTs = 100;
+    const makeTouchEvent = (x: number, y: number, timestamp: number, active: boolean, startTs = timestamp) => ({
+      persist: () => {},
+      nativeEvent: { pageX: x, pageY: y, timestamp, touches: active ? [{ pageX: x, pageY: y }] : [] },
+      touchHistory: {
+        mostRecentTimeStamp: timestamp,
+        numberActiveTouches: active ? 1 : 0,
+        indexOfSingleActiveTouch: 0,
+        touchBank: [
+          {
+            touchActive: active,
+            startTimeStamp: startTs,
+            currentTimeStamp: timestamp,
+            startPageX: 0,
+            startPageY: 0,
+            previousPageX: 0,
+            previousPageY: 0,
+            currentPageX: x,
+            currentPageY: y,
+          },
+        ],
+      },
+    });
 
+    const swipeCard = (card: ReturnType<typeof getByTestId>, dx: number, dy = 0) => {
+      const startTs = nextTs;
+      const checkTs = startTs + 30;
+      const moveTs = startTs + 60;
+      const endTs = startTs + 100;
+      nextTs += 200;
+      let captured = false;
+      let moved = false;
       act(() => {
-        card.props.onResponderGrant(makeTouchEvent(0, 0, true));
-        card.props.onMoveShouldSetResponder(makeTouchEvent(dx, 50, true));
-        card.props.onResponderMove(makeTouchEvent(dx, 50, true));
-        card.props.onResponderRelease(makeTouchEvent(dx, 100, false));
+        captured = card.props.onMoveShouldSetResponderCapture(makeTouchEvent(dx, dy, checkTs, true, startTs));
+        moved = card.props.onMoveShouldSetResponder(makeTouchEvent(dx, dy, checkTs + 5, true, startTs));
+        if (captured || moved) {
+          card.props.onResponderGrant(makeTouchEvent(0, 0, startTs, true, startTs));
+          card.props.onResponderMove(makeTouchEvent(dx, dy, moveTs, true, startTs));
+          card.props.onResponderRelease(makeTouchEvent(dx, dy, endTs, false, startTs));
+        }
       });
+      return { captured, moved };
     };
 
-    expect(getAllByText('Completed').length).toBeGreaterThan(0);
+    // Small jitter (<= 6px) and vertical drags (|dy| >= |dx|) are NOT captured
     const activeCard = getByTestId('task-card-seed-6');
-    swipeCard(activeCard, 45);
+    expect(swipeCard(activeCard, 4, 0)).toEqual({ captured: false, moved: false });
+    expect(swipeCard(activeCard, 10, 20)).toEqual({ captured: false, moved: false });
+
+    // Delete button press with > 6px horizontal drift is NOT hijacked by PanResponder
+    const deleteBtn = getByLabelText('Delete task: Add SpringCheck completion animation');
+    const deleteStartTs = nextTs;
+    const deleteDriftTs = deleteStartTs + 50;
+    const deleteEndTs = deleteStartTs + 150;
+    nextTs += 300;
+    await act(async () => {
+      fireEvent(deleteBtn, 'responderGrant', makeTouchEvent(0, 0, deleteStartTs, true, deleteStartTs));
+      expect(
+        activeCard.props.onMoveShouldSetResponderCapture(makeTouchEvent(24, 0, deleteDriftTs, true, deleteStartTs)),
+      ).toBe(false);
+      fireEvent(deleteBtn, 'responderTerminate', makeTouchEvent(24, 0, deleteEndTs, false, deleteStartTs));
+      await new Promise((r) => setTimeout(r, 150));
+    });
+
+    // Active task renders green Completed flag backdrop; short swipe (< 80px) snaps back without toggling
+    expect(getAllByText('Completed').length).toBeGreaterThan(0);
+    expect(swipeCard(activeCard, 45)).toEqual({ captured: true, moved: true });
     expect(getByText('4 of 8 done')).toBeTruthy();
 
-    // Full right swipe (>= 80px) on active task marks it completed
-    swipeCard(activeCard, 95);
+    // Synchronous onPress in the same tick as swipe release (simulating Web mouseup -> click without pressIn) is suppressed
+    const activeToggle = getByLabelText('Add SpringCheck completion animation, active');
+    act(() => {
+      const clickStartTs = nextTs;
+      nextTs += 200;
+      expect(
+        activeCard.props.onMoveShouldSetResponderCapture(makeTouchEvent(45, 0, clickStartTs + 30, true, clickStartTs)),
+      ).toBe(true);
+      activeCard.props.onResponderGrant(makeTouchEvent(0, 0, clickStartTs, true, clickStartTs));
+      activeCard.props.onResponderMove(makeTouchEvent(45, 0, clickStartTs + 60, true, clickStartTs));
+      activeCard.props.onResponderRelease(makeTouchEvent(45, 0, clickStartTs + 100, false, clickStartTs));
+      fireEvent(activeToggle, 'press');
+    });
+    expect(getByText('4 of 8 done')).toBeTruthy();
+
+    // Fast tap (pressIn -> press) on the SAME card immediately after a short swipe (< 80px), even before setTimeout(0), works
+    act(() => {
+      const tapSwipeStartTs = nextTs;
+      nextTs += 200;
+      activeCard.props.onResponderGrant(makeTouchEvent(0, 0, tapSwipeStartTs, true, tapSwipeStartTs));
+      activeCard.props.onResponderMove(makeTouchEvent(45, 0, tapSwipeStartTs + 50, true, tapSwipeStartTs));
+      activeCard.props.onResponderRelease(makeTouchEvent(45, 0, tapSwipeStartTs + 100, false, tapSwipeStartTs));
+      fireEvent(activeToggle, 'responderGrant', makeTouchEvent(0, 0, tapSwipeStartTs + 120, true, tapSwipeStartTs + 120));
+      fireEvent.press(activeToggle);
+    });
+    expect(getByText('5 of 8 done')).toBeTruthy();
+
+    // Wrong-direction rubber-band swipe (right on completed, left on active) does not toggle
+    const completedCard = getByTestId('task-card-seed-6');
+    expect(swipeCard(completedCard, 95)).toEqual({ captured: true, moved: true });
+    expect(getByText('5 of 8 done')).toBeTruthy();
+
+    // PanResponderTerminate snaps back without toggling
+    const termStart = nextTs;
+    nextTs += 200;
+    act(() => {
+      completedCard.props.onResponderGrant(makeTouchEvent(0, 0, termStart, true, termStart));
+      completedCard.props.onResponderMove(makeTouchEvent(-95, 0, termStart + 50, true, termStart));
+      completedCard.props.onResponderTerminate(makeTouchEvent(-95, 0, termStart + 80, false, termStart));
+    });
     expect(getByText('5 of 8 done')).toBeTruthy();
 
     // Completed task renders red Undone flag; full left swipe (<= -80px) marks it active + slow un-scratch (380ms)
-    const completedCard = getByTestId('task-card-seed-6');
     expect(getAllByText('Undone').length).toBeGreaterThan(0);
     timingSpy.mockClear();
-    swipeCard(completedCard, -95);
+    expect(swipeCard(completedCard, -95)).toEqual({ captured: true, moved: true });
     expect(timingSpy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ toValue: 0, duration: 380 }),
     );
     expect(getByText('4 of 8 done')).toBeTruthy();
 
-    // Flush 0ms post-swipe flag reset tick before tapping in Active tab
+    // Flush 0ms post-swipe flag reset tick before switching tabs
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
-    // In Active tab: completing slides card right (+360) and removes from Active
+    // In Active tab: completing (including via right swipe) slides card right (+360) and removes from Active
     fireEvent.press(getByText('Active (4)'));
     timingSpy.mockClear();
-    fireEvent.press(getByLabelText('Add SpringCheck completion animation, active'));
+    expect(swipeCard(getByTestId('task-card-seed-6'), 95)).toEqual({ captured: true, moved: true });
     expect(timingSpy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ toValue: 360, duration: 240, useNativeDriver: true }),
     );
     expect(queryByText('Add SpringCheck completion animation')).toBeNull();
 
-    // In Done tab: un-completing slides card left (-360) and removes from Done
+    // In Done tab: un-completing (including via left swipe) slides card left (-360) and removes from Done
     fireEvent.press(getByText('Done (5)'));
     timingSpy.mockClear();
-    fireEvent.press(getByLabelText('Add SpringCheck completion animation, completed'));
+    expect(swipeCard(getByTestId('task-card-seed-6'), -95)).toEqual({ captured: true, moved: true });
     expect(timingSpy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ toValue: -360, duration: 240, useNativeDriver: true }),

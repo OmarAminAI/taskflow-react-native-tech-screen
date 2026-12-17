@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  LayoutAnimation,
   Pressable,
   StyleSheet,
   Text,
@@ -17,6 +16,7 @@ import type {
   TaskPriority,
   ThemeColors,
 } from '../types/task';
+import { AnimatedCollapsible } from './AnimatedCollapsible';
 import { OptionChip } from './OptionChip';
 
 interface FilterBarProps {
@@ -81,7 +81,6 @@ export function FilterBar({
   });
 
   const handleToggleDrawer = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setDrawerOpen((prev) => !prev);
   };
 
@@ -172,7 +171,7 @@ export function FilterBar({
         </Pressable>
       </View>
 
-      {drawerOpen && (
+      <AnimatedCollapsible expanded={drawerOpen}>
         <View
           style={[
             styles.drawer,
@@ -211,7 +210,7 @@ export function FilterBar({
             />
           ))}
         </View>
-      )}
+      </AnimatedCollapsible>
 
       {dateFilter && (
         <View style={styles.subRow}>

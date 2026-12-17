@@ -1,36 +1,195 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatShortDate } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
-import type { Task, ThemeColors } from '../types/task';
+import type { Task, TaskFilter, ThemeColors } from '../types/task';
 import { SpringCheck } from './SpringCheck';
 
 interface TaskItemProps {
   task: Task;
+  activeFilter: TaskFilter;
   colors: ThemeColors;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function TaskItem({ task, colors, onToggle, onDelete }: TaskItemProps) {
+const SWIPE_THRESHOLD = 80;
+const COMPLETE_FLAG_GREEN = '#16a34a';
+
+export function TaskItem({
+  task,
+  activeFilter,
+  colors,
+  onToggle,
+  onDelete,
+}: TaskItemProps) {
   const entrance = useRef(new Animated.Value(0)).current;
   const exitAnim = useRef(new Animated.Value(1)).current;
+  const swipeX = useRef(new Animated.Value(0)).current;
+  const isAnimatingOut = useRef(false);
 
   useEffect(() => {
     Animated.timing(entrance, {
       toValue: 1,
       duration: 200,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [entrance]);
+
+    return () => {
+      entrance.stopAnimation();
+      exitAnim.stopAnimation();
+      swipeX.stopAnimation();
+    };
+  }, [entrance, exitAnim, swipeX]);
+
+  const commitToggle = () => {
+    if (isAnimatingOut.current) return;
+
+    const shouldSlideOutRight = !task.completed && activeFilter === 'active';
+    const shouldSlideOutLeft = task.completed && activeFilter === 'done';
+
+    if (shouldSlideOutRight || shouldSlideOutLeft) {
+      isAnimatingOut.current = true;
+      Animated.parallel([
+        Animated.timing(swipeX, {
+          toValue: shouldSlideOutRight ? 360 : -360,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(exitAnim, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start(({ finished }) => {
+        if (finished) {
+          onToggle(task.id);
+        }
+      });
+      return;
+    }
+
+    Animated.spring(swipeX, {
+      toValue: 0,
+      friction: 7,
+      tension: 110,
+      useNativeDriver: true,
+    }).start();
+    onToggle(task.id);
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        !isAnimatingOut.current &&
+        Math.abs(gesture.dx) > 10 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy),
+      onPanResponderMove: (_, gesture) => {
+        const allowRight = !task.completed;
+        const allowLeft = task.completed;
+        if (gesture.dx > 0) {
+          swipeX.setValue(allowRight ? gesture.dx : gesture.dx * 0.15);
+        } else {
+          swipeX.setValue(allowLeft ? gesture.dx : gesture.dx * 0.15);
+        }
+      },
+      onPanResponderRelease: (_, gesture) => {
+        if (!task.completed && gesture.dx >= SWIPE_THRESHOLD) {
+          commitToggle();
+          return;
+        }
+        if (task.completed && gesture.dx <= -SWIPE_THRESHOLD) {
+          commitToggle();
+          return;
+        }
+        Animated.spring(swipeX, {
+          toValue: 0,
+          friction: 7,
+          tension: 110,
+          useNativeDriver: true,
+        }).start();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(swipeX, {
+          toValue: 0,
+          friction: 7,
+          tension: 110,
+          useNativeDriver: true,
+        }).start();
+      },
+    }),
+  );
+
+  // Keep latest task & activeFilter accessible inside PanResponder callbacks
+  const latestRef = useRef({ task, activeFilter, onToggle, commitToggle });
+  latestRef.current = { task, activeFilter, onToggle, commitToggle };
+  panResponder.current = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) =>
+      !isAnimatingOut.current &&
+      Math.abs(gesture.dx) > 10 &&
+      Math.abs(gesture.dx) > Math.abs(gesture.dy),
+    onPanResponderMove: (_, gesture) => {
+      const currentTask = latestRef.current.task;
+      if (gesture.dx > 0) {
+        swipeX.setValue(!currentTask.completed ? gesture.dx : gesture.dx * 0.15);
+      } else {
+        swipeX.setValue(currentTask.completed ? gesture.dx : gesture.dx * 0.15);
+      }
+    },
+    onPanResponderRelease: (_, gesture) => {
+      const currentTask = latestRef.current.task;
+      if (!currentTask.completed && gesture.dx >= SWIPE_THRESHOLD) {
+        latestRef.current.commitToggle();
+        return;
+      }
+      if (currentTask.completed && gesture.dx <= -SWIPE_THRESHOLD) {
+        latestRef.current.commitToggle();
+        return;
+      }
+      Animated.spring(swipeX, {
+        toValue: 0,
+        friction: 7,
+        tension: 110,
+        useNativeDriver: true,
+      }).start();
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(swipeX, {
+        toValue: 0,
+        friction: 7,
+        tension: 110,
+        useNativeDriver: true,
+      }).start();
+    },
+  });
 
   const handleDeletePress = () => {
-    Animated.timing(exitAnim, {
-      toValue: 0,
-      duration: 180,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
+    if (isAnimatingOut.current) return;
+    isAnimatingOut.current = true;
+    Animated.parallel([
+      Animated.timing(swipeX, {
+        toValue: 24,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(exitAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
       if (finished) {
         onDelete(task.id);
       }
@@ -42,84 +201,169 @@ export function TaskItem({ task, colors, onToggle, onDelete }: TaskItemProps) {
     outputRange: [-8, 0],
   });
 
-  const translateX = exitAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [24, 0],
+  const greenFlagOpacity = swipeX.interpolate({
+    inputRange: [0, 24, SWIPE_THRESHOLD],
+    outputRange: [0, 0.7, 1],
+    extrapolate: 'clamp',
+  });
+
+  const redFlagOpacity = swipeX.interpolate({
+    inputRange: [-SWIPE_THRESHOLD, -24, 0],
+    outputRange: [1, 0.7, 0],
+    extrapolate: 'clamp',
   });
 
   return (
     <Animated.View
       style={[
-        styles.card,
+        styles.wrapper,
         {
-          backgroundColor: colors.paper,
-          borderColor: colors.hairline,
           opacity: Animated.multiply(entrance, exitAnim),
-          transform: [{ translateY }, { translateX }],
+          transform: [{ translateY }],
         },
       ]}
     >
-      <Pressable
-        onPress={() => onToggle(task.id)}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: task.completed }}
-        accessibilityLabel={`${task.description}, ${task.completed ? 'completed' : 'active'}`}
-        style={styles.toggleArea}
-      >
-        <View style={styles.contentColumn}>
-          <SpringCheck checked={task.completed} label={task.description} colors={colors} />
-          <View style={styles.metaRow}>
-            <View style={styles.categoryBadge}>
-              <View
-                style={[
-                  styles.categoryDot,
-                  { backgroundColor: colors.categories[task.category] },
-                ]}
-              />
-              <Text style={[styles.metaText, { color: colors.midGray }]}>
-                {task.category}
-              </Text>
-            </View>
-            <Text style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
-            <Text
-              style={[
-                styles.metaText,
-                {
-                  color:
-                    task.priority === 'High' && !task.completed
-                      ? colors.ink
-                      : colors.midGray,
-                  fontWeight: task.priority === 'High' ? '600' : '400',
-                },
-              ]}
-            >
-              {task.priority}
-            </Text>
-            <Text style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
-            <Text style={[styles.metaText, { color: colors.midGray }]}>
-              {formatShortDate(task.dueDate)}
-            </Text>
-          </View>
-        </View>
-      </Pressable>
+      {/* Green Completed Flag (revealed on swipe right for Active tasks) */}
+      {!task.completed && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.flagBackdrop,
+            styles.flagLeft,
+            {
+              backgroundColor: COMPLETE_FLAG_GREEN,
+              opacity: greenFlagOpacity,
+            },
+          ]}
+        >
+          <Ionicons name="checkmark-circle" size={16} color="#ffffff" />
+          <Text style={styles.flagText}>Completed</Text>
+        </Animated.View>
+      )}
 
-      <Pressable
-        onPress={handleDeletePress}
-        accessibilityRole="button"
-        accessibilityLabel={`Delete task: ${task.description}`}
-        hitSlop={10}
-        style={({ pressed }) => [
-          styles.deleteBtn,
-          { opacity: pressed ? 0.65 : 1 },
+      {/* Red Undone Flag (revealed on swipe left for Completed tasks) */}
+      {task.completed && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.flagBackdrop,
+            styles.flagRight,
+            {
+              backgroundColor: colors.danger,
+              opacity: redFlagOpacity,
+            },
+          ]}
+        >
+          <Text style={styles.flagText}>Undone</Text>
+          <Ionicons name="arrow-undo" size={16} color="#ffffff" />
+        </Animated.View>
+      )}
+
+      <Animated.View
+        {...panResponder.current.panHandlers}
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.paper,
+            borderColor: colors.hairline,
+            transform: [{ translateX: swipeX }],
+          },
         ]}
       >
-        <Ionicons name="trash-outline" size={18} color={colors.danger} />
-      </Pressable>
+        <Pressable
+          onPress={commitToggle}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: task.completed }}
+          accessibilityLabel={`${task.description}, ${task.completed ? 'completed' : 'active'}`}
+          style={styles.toggleArea}
+        >
+          <View style={styles.contentColumn}>
+            <SpringCheck
+              checked={task.completed}
+              label={task.description}
+              colors={colors}
+            />
+            <View style={styles.metaRow}>
+              <View style={styles.categoryBadge}>
+                <View
+                  style={[
+                    styles.categoryDot,
+                    { backgroundColor: colors.categories[task.category] },
+                  ]}
+                />
+                <Text style={[styles.metaText, { color: colors.midGray }]}>
+                  {task.category}
+                </Text>
+              </View>
+              <Text style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
+              <Text
+                style={[
+                  styles.metaText,
+                  {
+                    color:
+                      task.priority === 'High' && !task.completed
+                        ? colors.ink
+                        : colors.midGray,
+                    fontWeight: task.priority === 'High' ? '600' : '400',
+                  },
+                ]}
+              >
+                {task.priority}
+              </Text>
+              <Text style={[styles.metaDot, { color: colors.midGray }]}>·</Text>
+              <Text style={[styles.metaText, { color: colors.midGray }]}>
+                {formatShortDate(task.dueDate)}
+              </Text>
+            </View>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={handleDeletePress}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete task: ${task.description}`}
+          hitSlop={10}
+          style={({ pressed }) => [
+            styles.deleteBtn,
+            { opacity: pressed ? 0.65 : 1 },
+          ]}
+        >
+          <Ionicons name="trash-outline" size={18} color={colors.danger} />
+        </Pressable>
+      </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: {
+    borderRadius: RADII.card,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  flagBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: RADII.card,
+    paddingHorizontal: SPACING.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  flagLeft: {
+    justifyContent: 'flex-start',
+  },
+  flagRight: {
+    justifyContent: 'flex-end',
+  },
+  flagText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
   card: {
     borderRadius: RADII.card,
     borderWidth: 1,

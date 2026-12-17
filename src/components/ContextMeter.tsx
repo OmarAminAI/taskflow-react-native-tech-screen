@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  LayoutAnimation,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
 import type { Task, TaskCategory, ThemeColors } from '../types/task';
+import { AnimatedCollapsible } from './AnimatedCollapsible';
 
 interface ContextMeterProps {
   tasks: Task[];
@@ -71,7 +71,6 @@ export function ContextMeter({
     : `${completed} / ${total} tasks completed`;
 
   const handleToggleOpen = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (open) setPinnedCategory(null);
     setOpen((prev) => !prev);
   };
@@ -140,7 +139,7 @@ export function ContextMeter({
         />
       </Pressable>
 
-      {open && (
+      <AnimatedCollapsible expanded={open}>
         <View style={[styles.body, { borderTopColor: colors.hairline }]}>
           {categoryStats.map((stat) => {
             const isPinned = pinnedCategory === stat.category;
@@ -204,7 +203,7 @@ export function ContextMeter({
             )}
           </View>
         </View>
-      )}
+      </AnimatedCollapsible>
     </View>
   );
 }

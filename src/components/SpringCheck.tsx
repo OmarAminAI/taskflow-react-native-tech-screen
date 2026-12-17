@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 import { RADII } from '../theme/tokens';
 import type { ThemeColors } from '../types/task';
@@ -19,12 +19,28 @@ const TICK_LENGTH = 26;
  */
 export function SpringCheck({ checked, label, colors }: SpringCheckProps) {
   const progress = useRef(new Animated.Value(checked ? 1 : 0)).current;
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
-    Animated.spring(progress, {
-      toValue: checked ? 1 : 0,
-      friction: 6,
-      tension: 120,
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    progress.stopAnimation();
+    if (checked) {
+      Animated.spring(progress, {
+        toValue: 1,
+        friction: 6,
+        tension: 120,
+        useNativeDriver: false,
+      }).start();
+      return;
+    }
+
+    Animated.timing(progress, {
+      toValue: 0,
+      duration: 380,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
   }, [checked, progress]);

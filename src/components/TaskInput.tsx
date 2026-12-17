@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  LayoutAnimation,
   Pressable,
   StyleSheet,
   Text,
@@ -18,6 +17,7 @@ import {
 } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
 import type { TaskCategory, TaskPriority, ThemeColors } from '../types/task';
+import { AnimatedCollapsible } from './AnimatedCollapsible';
 import { OptionChip } from './OptionChip';
 
 interface TaskInputProps {
@@ -52,7 +52,6 @@ export function TaskInput({ todayIso, colors, onAddTask }: TaskInputProps) {
   ];
 
   const toggleDrawer = (target: Exclude<InputDrawer, null>) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpenDrawer((prev) => (prev === target ? null : target));
   };
 
@@ -164,7 +163,7 @@ export function TaskInput({ todayIso, colors, onAddTask }: TaskInputProps) {
         </Pressable>
       </View>
 
-      {openDrawer === 'tags' && (
+      <AnimatedCollapsible expanded={openDrawer === 'tags'}>
         <View style={[styles.drawer, { borderTopColor: colors.hairline }]}>
           <Text style={[styles.drawerLabel, { color: colors.midGray }]}>
             TAGS & PRIORITY
@@ -194,9 +193,9 @@ export function TaskInput({ todayIso, colors, onAddTask }: TaskInputProps) {
             ))}
           </View>
         </View>
-      )}
+      </AnimatedCollapsible>
 
-      {openDrawer === 'date' && (
+      <AnimatedCollapsible expanded={openDrawer === 'date'}>
         <View style={[styles.drawer, { borderTopColor: colors.hairline }]}>
           <Text style={[styles.drawerLabel, { color: colors.midGray }]}>
             DUE DATE (DEFAULTS TO TODAY)
@@ -236,7 +235,7 @@ export function TaskInput({ todayIso, colors, onAddTask }: TaskInputProps) {
             </Pressable>
           </View>
         </View>
-      )}
+      </AnimatedCollapsible>
     </View>
   );
 }

@@ -54,6 +54,7 @@ src/
 │   ├── DashboardView.tsx      # Day-scoped Dashboard layout
 │   ├── SettingsView.tsx       # Mode, 9-theme grid, AMOLED/Haptics, Clear Data, Credits
 │   ├── EmptyState.tsx         # Context-aware empty state
+│   ├── AnimatedCollapsible.tsx# Smooth height/opacity drawer reveal
 │   ├── OptionChip.tsx         # Shared pill chip for TaskInput and FilterBar
 │   └── UndoToast.tsx          # 3.5s Undo banner
 └── screens/TaskManagerScreen.tsx

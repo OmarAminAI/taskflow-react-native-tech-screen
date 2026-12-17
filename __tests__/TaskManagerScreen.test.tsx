@@ -86,18 +86,44 @@ describe('TaskManagerScreen', () => {
     expect(getByText('25%')).toBeTruthy();
   });
 
-  it('toggles task completion and updates progress summary', () => {
-    const { getByLabelText, getByText } = renderApp();
+  it('toggles task completion in All (slow un-scratch), Active (slides right), and Done (slides left)', () => {
+    const { getByLabelText, getByText, queryByText } = renderApp();
 
     expect(getByText('4 of 8 done')).toBeTruthy();
 
-    const taskRow = getByLabelText('Add SpringCheck completion animation, active');
-    fireEvent.press(taskRow);
+    // In All tab: complete an active task, then un-scratch it slowly (380ms)
+    const activeRow = getByLabelText('Add SpringCheck completion animation, active');
+    fireEvent.press(activeRow);
 
     expect(getByText('5 of 8 done')).toBeTruthy();
-    expect(
-      getByLabelText('Add SpringCheck completion animation, completed'),
-    ).toBeTruthy();
+    const completedRow = getByLabelText('Add SpringCheck completion animation, completed');
+    timingSpy.mockClear();
+    fireEvent.press(completedRow);
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 0, duration: 380 }),
+    );
+    expect(getByText('4 of 8 done')).toBeTruthy();
+
+    // In Active tab: completing slides card right (+360) and removes from Active
+    fireEvent.press(getByText('Active (4)'));
+    timingSpy.mockClear();
+    fireEvent.press(getByLabelText('Add SpringCheck completion animation, active'));
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 360, duration: 240, useNativeDriver: true }),
+    );
+    expect(queryByText('Add SpringCheck completion animation')).toBeNull();
+
+    // In Done tab: un-completing slides card left (-360) and removes from Done
+    fireEvent.press(getByText('Done (5)'));
+    timingSpy.mockClear();
+    fireEvent.press(getByLabelText('Add SpringCheck completion animation, completed'));
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: -360, duration: 240, useNativeDriver: true }),
+    );
+    expect(queryByText('Add SpringCheck completion animation')).toBeNull();
   });
 
   it('deletes a task, shows UndoToast, and restores on Undo before timeout', () => {

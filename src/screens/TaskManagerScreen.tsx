@@ -382,6 +382,7 @@ export function TaskManagerScreen() {
                           <TaskItem
                             key={task.id}
                             task={task}
+                            activeFilter={filter}
                             colors={colors}
                             onToggle={handleToggleTask}
                             onDelete={handleDeleteTask}

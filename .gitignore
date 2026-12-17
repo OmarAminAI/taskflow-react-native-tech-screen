@@ -45,5 +45,8 @@ yarn-error.*
 Chapter-One-Front-End-Tech-Screen.pdf
 CONTEXT.md
 DESIGN(5).md
+AGENTS.md
+CLAUDE.md
+.claude/
 docs/
 .scratch/

@@ -10,7 +10,7 @@ interface HeaderProps {
   totalCount: number;
   colors: ThemeColors;
   onOpenSettings: () => void;
-  onCloseSettings: () => void;
+  onBack: () => void;
 }
 
 const VIEW_TITLES: Record<AppView, string> = {
@@ -25,31 +25,29 @@ export function Header({
   totalCount,
   colors,
   onOpenSettings,
-  onCloseSettings,
+  onBack,
 }: HeaderProps) {
   const isSettings = activeView === 'settings';
 
   return (
     <View style={styles.container}>
       <View style={styles.leftGroup}>
-        {isSettings && (
-          <Pressable
-            onPress={onCloseSettings}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.iconButton,
-              {
-                backgroundColor: colors.paper,
-                borderColor: colors.hairline,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
-          >
-            <Ionicons name="arrow-back" size={18} color={colors.ink} />
-          </Pressable>
-        )}
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={10}
+          style={({ pressed }) => [
+            styles.iconButton,
+            {
+              backgroundColor: colors.paper,
+              borderColor: colors.hairline,
+              opacity: pressed ? 0.75 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="arrow-back" size={18} color={colors.ink} />
+        </Pressable>
 
         <View>
           <Text style={[styles.title, { color: colors.ink }]}>

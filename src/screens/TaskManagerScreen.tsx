@@ -136,7 +136,7 @@ export function TaskManagerScreen() {
     animateViewTransition();
   };
 
-  const { exitPromptVisible } = useDoubleBackExit({
+  const { exitPromptVisible, handleBackPress } = useDoubleBackExit({
     activeView,
     prevMainView,
     onNavigate: switchView,
@@ -197,7 +197,7 @@ export function TaskManagerScreen() {
                 totalCount={collection.tasks.length}
                 colors={colors}
                 onOpenSettings={() => switchView('settings')}
-                onCloseSettings={() => switchView(prevMainView)}
+                onBack={handleBackPress}
               />
 
               <Animated.View

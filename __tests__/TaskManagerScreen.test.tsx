@@ -437,5 +437,19 @@ describe('TaskManagerScreen', () => {
     expect(getByText('0 of 0 done')).toBeTruthy();
     expect(queryByText('Task deleted')).toBeNull();
     expect(queryByText('Evening 30-minute run')).toBeNull();
+
+    // Top-left back button on Tasks arms exit prompt on first tap and exits on second tap
+    const { BackHandler } = require('react-native');
+    const exitSpy = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => {});
+    try {
+      fireEvent.press(getByLabelText('Go back'));
+      expect(getByText('Press back again to exit')).toBeTruthy();
+      expect(exitSpy).not.toHaveBeenCalled();
+
+      fireEvent.press(getByLabelText('Go back'));
+      expect(exitSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      exitSpy.mockRestore();
+    }
   });
 });

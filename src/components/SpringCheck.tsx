@@ -109,6 +109,7 @@ export function SpringCheck({ checked, label, colors }: SpringCheckProps) {
 
       <View style={styles.labelWrap}>
         <Animated.Text
+          selectable={false}
           style={[
             styles.labelText,
             {

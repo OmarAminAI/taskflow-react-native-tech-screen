@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -36,6 +37,7 @@ export function TaskItem({
   const exitAnim = useRef(new Animated.Value(1)).current;
   const swipeX = useRef(new Animated.Value(0)).current;
   const isAnimatingOut = useRef(false);
+  const didSwipeRef = useRef(false);
 
   useEffect(() => {
     Animated.timing(entrance, {
@@ -92,11 +94,22 @@ export function TaskItem({
 
   const panResponder = useRef(
     PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, gesture) =>
+        !isAnimatingOut.current &&
+        Math.abs(gesture.dx) > 6 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onMoveShouldSetPanResponder: (_, gesture) =>
         !isAnimatingOut.current &&
-        Math.abs(gesture.dx) > 10 &&
+        Math.abs(gesture.dx) > 6 &&
         Math.abs(gesture.dx) > Math.abs(gesture.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        didSwipeRef.current = false;
+      },
       onPanResponderMove: (_, gesture) => {
+        if (Math.abs(gesture.dx) > 6) {
+          didSwipeRef.current = true;
+        }
         const currentTask = latestRef.current.task;
         if (gesture.dx > 0) {
           swipeX.setValue(!currentTask.completed ? gesture.dx : gesture.dx * 0.15);
@@ -119,9 +132,12 @@ export function TaskItem({
           friction: 7,
           tension: 110,
           useNativeDriver: true,
-        }).start();
+        }).start(() => {
+          didSwipeRef.current = false;
+        });
       },
       onPanResponderTerminate: () => {
+        didSwipeRef.current = false;
         Animated.spring(swipeX, {
           toValue: 0,
           friction: 7,
@@ -141,6 +157,7 @@ export function TaskItem({
     swipeX.stopAnimation();
     exitAnim.stopAnimation();
     isAnimatingOut.current = false;
+    didSwipeRef.current = false;
     swipeX.setValue(0);
     exitAnim.setValue(1);
   }, [task.completed, activeFilter, swipeX, exitAnim]);
@@ -234,6 +251,7 @@ export function TaskItem({
         {...panResponder.current.panHandlers}
         style={[
           styles.card,
+          Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null,
           {
             backgroundColor: colors.paper,
             borderColor: colors.hairline,
@@ -242,7 +260,13 @@ export function TaskItem({
         ]}
       >
         <Pressable
-          onPress={commitToggle}
+          onPress={() => {
+            if (didSwipeRef.current) {
+              didSwipeRef.current = false;
+              return;
+            }
+            commitToggle();
+          }}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: task.completed }}
           accessibilityLabel={`${task.description}, ${task.completed ? 'completed' : 'active'}`}

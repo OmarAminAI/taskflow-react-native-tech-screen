@@ -33,10 +33,30 @@ export function formatShortDate(iso: string): string {
   return iso.slice(5);
 }
 
+const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
+
 export function addDaysIso(baseIso: string, offsetDays: number): string {
   const base = parseIsoDate(baseIso);
   return formatIsoDate(
     new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays),
+  );
+}
+
+/** Returns the Sunday YYYY-MM-DD of the week containing `iso`. */
+export function getWeekSundayIso(iso: string): string {
+  const date = parseIsoDate(iso);
+  return formatIsoDate(
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay()),
+  );
+}
+
+/** Exact DST-safe integer week difference between `targetIso`'s Sunday and `baseIso`'s Sunday. */
+export function getWeekOffset(targetIso: string, baseIso: string): number {
+  const toUtcSundayMs = (d: Date) =>
+    Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+  return Math.round(
+    (toUtcSundayMs(parseIsoDate(targetIso)) - toUtcSundayMs(parseIsoDate(baseIso))) /
+      MS_PER_WEEK,
   );
 }
 

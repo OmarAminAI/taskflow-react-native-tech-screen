@@ -3,8 +3,10 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  formatIsoDate,
+  addDaysIso,
   formatShortDate,
+  getWeekOffset,
+  getWeekSundayIso,
   parseIsoDate,
   WEEKDAYS,
 } from '../constants/tasks';
@@ -24,16 +26,6 @@ const DEFAULT_CHART_WIDTH = 280;
 const CHART_HEIGHT = 82;
 const PAD_X = 12;
 const PAD_Y = 10;
-const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
-
-function getSundayTimestamp(iso: string): number {
-  const date = parseIsoDate(iso);
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate() - date.getDay(),
-  ).getTime();
-}
 
 function buildSmoothPath(
   values: number[],
@@ -68,18 +60,17 @@ export function WeeklySparklineChart({
   colors,
   onSelectDate,
 }: WeeklySparklineChartProps) {
-  const [weekOffset, setWeekOffset] = useState(0);
-  const weekOffsetRef = useRef(0);
+  const [weekOffset, setWeekOffset] = useState(() =>
+    selectedDate ? getWeekOffset(selectedDate, todayIso) : 0,
+  );
+  const weekOffsetRef = useRef(weekOffset);
   weekOffsetRef.current = weekOffset;
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH);
   const { animatedStyle, triggerTransition } = useDirectionalSlideFade();
 
   useEffect(() => {
     if (!selectedDate) return;
-    const targetOffset = Math.round(
-      (getSundayTimestamp(selectedDate) - getSundayTimestamp(todayIso)) /
-        MS_PER_WEEK,
-    );
+    const targetOffset = getWeekOffset(selectedDate, todayIso);
     if (targetOffset === weekOffsetRef.current) return;
     const direction: -1 | 1 = targetOffset > weekOffsetRef.current ? 1 : -1;
     setWeekOffset(targetOffset);
@@ -91,20 +82,12 @@ export function WeeklySparklineChart({
     triggerTransition(delta);
   };
 
-  const todayDate = parseIsoDate(todayIso);
-  const sunday = new Date(
-    todayDate.getFullYear(),
-    todayDate.getMonth(),
-    todayDate.getDate() - todayDate.getDay() + weekOffset * 7,
-  );
+  const baseSundayIso = getWeekSundayIso(todayIso);
+  const sundayIso = addDaysIso(baseSundayIso, weekOffset * 7);
 
   const days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(
-      sunday.getFullYear(),
-      sunday.getMonth(),
-      sunday.getDate() + i,
-    );
-    const iso = formatIsoDate(date);
+    const iso = addDaysIso(sundayIso, i);
+    const date = parseIsoDate(iso);
     const dayTasks = tasks.filter((t) => t.dueDate === iso);
     return {
       iso,

@@ -4,7 +4,15 @@ import { Animated } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TaskManagerScreen } from '../src/screens/TaskManagerScreen';
-import { formatIsoDate, formatShortDate, UNDO_TIMEOUT_MS, WEEKDAYS } from '../src/constants/tasks';
+import {
+  addDaysIso,
+  formatIsoDate,
+  formatShortDate,
+  getWeekOffset,
+  getWeekSundayIso,
+  UNDO_TIMEOUT_MS,
+  WEEKDAYS,
+} from '../src/constants/tasks';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -163,18 +171,10 @@ describe('TaskManagerScreen', () => {
     expect(getByText('Weekly Activity')).toBeTruthy();
 
     // Navigate WeeklySparklineChart to previous week and rapidly forward 3x / back 2x
-    const todayForWeek = new Date();
-    const prevSun = new Date(
-      todayForWeek.getFullYear(),
-      todayForWeek.getMonth(),
-      todayForWeek.getDate() - todayForWeek.getDay() - 7,
-    );
-    const prevSat = new Date(
-      prevSun.getFullYear(),
-      prevSun.getMonth(),
-      prevSun.getDate() + 6,
-    );
-    const expectedPrevRange = `${formatShortDate(formatIsoDate(prevSun))} – ${formatShortDate(formatIsoDate(prevSat))}`;
+    const todayIso = formatIsoDate(new Date());
+    const prevSunIso = addDaysIso(getWeekSundayIso(todayIso), -7);
+    const prevSatIso = addDaysIso(prevSunIso, 6);
+    const expectedPrevRange = `${formatShortDate(prevSunIso)} – ${formatShortDate(prevSatIso)}`;
 
     timingSpy.mockClear();
     fireEvent.press(getByLabelText('Previous week'));
@@ -229,30 +229,18 @@ describe('TaskManagerScreen', () => {
     // Sync: selecting a day in CalendarGrid 2 months ahead syncs WeeklySparklineChart to that week
     const twoAhead = new Date(now.getFullYear(), now.getMonth() + 2, 15);
     const twoAheadIso = formatIsoDate(twoAhead);
-    const twoAheadSun = new Date(
-      twoAhead.getFullYear(),
-      twoAhead.getMonth(),
-      twoAhead.getDate() - twoAhead.getDay(),
-    );
-    const twoAheadSat = new Date(
-      twoAheadSun.getFullYear(),
-      twoAheadSun.getMonth(),
-      twoAheadSun.getDate() + 6,
-    );
-    const syncedWeekRange = `${formatShortDate(formatIsoDate(twoAheadSun))} – ${formatShortDate(formatIsoDate(twoAheadSat))}`;
+    const twoAheadSunIso = getWeekSundayIso(twoAheadIso);
+    const twoAheadSatIso = addDaysIso(twoAheadSunIso, 6);
+    const syncedWeekRange = `${formatShortDate(twoAheadSunIso)} – ${formatShortDate(twoAheadSatIso)}`;
 
     fireEvent.press(getByLabelText('Next month'));
     fireEvent.press(getByLabelText('Next month'));
     fireEvent.press(getByLabelText(`${twoAheadIso}: 0 of 0 tasks done`));
     expect(getByText(new RegExp(syncedWeekRange))).toBeTruthy();
 
-    // Vice versa: navigating WeeklySparklineChart to today's week and tapping today syncs CalendarGrid back to currentMonth
-    fireEvent.press(getByLabelText('Show all days'));
-    const weeksToJumpBack = Math.round(
-      (new Date(twoAheadSun.getFullYear(), twoAheadSun.getMonth(), twoAheadSun.getDate()).getTime() -
-        new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay()).getTime()) /
-        (7 * 24 * 60 * 60 * 1000),
-    );
+    // Without clearing selectedDate, browse CalendarGrid away, then tap today in WeeklySparklineChart to sync CalendarGrid back
+    fireEvent.press(getByLabelText('Next month'));
+    const weeksToJumpBack = getWeekOffset(twoAheadIso, todayIso);
     for (let i = 0; i < weeksToJumpBack; i += 1) {
       fireEvent.press(getByLabelText('Previous week'));
     }

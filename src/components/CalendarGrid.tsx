@@ -42,7 +42,7 @@ export function CalendarGrid({
   onSelectDate,
   onOpenDayInTasks,
 }: CalendarGridProps) {
-  const initialDate = parseIsoDate(todayIso);
+  const initialDate = parseIsoDate(selectedDate ?? todayIso);
   const [{ year, monthIndex }, setYearMonth] = useState(() => ({
     year: initialDate.getFullYear(),
     monthIndex: initialDate.getMonth(),

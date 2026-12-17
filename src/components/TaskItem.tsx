@@ -38,6 +38,7 @@ export function TaskItem({
   const swipeX = useRef(new Animated.Value(0)).current;
   const isAnimatingOut = useRef(false);
   const pendingToggleRef = useRef(false);
+  const pendingToggleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isPressingDeleteRef = useRef(false);
   const prevActiveFilterRef = useRef(activeFilter);
   const didSwipeRef = useRef(false);
@@ -53,6 +54,7 @@ export function TaskItem({
 
     return () => {
       if (swipeResetTimerRef.current) clearTimeout(swipeResetTimerRef.current);
+      if (pendingToggleTimerRef.current) clearTimeout(pendingToggleTimerRef.current);
       entrance.stopAnimation();
       exitAnim.stopAnimation();
       swipeX.stopAnimation();
@@ -89,6 +91,11 @@ export function TaskItem({
     }
 
     pendingToggleRef.current = true;
+    if (pendingToggleTimerRef.current) clearTimeout(pendingToggleTimerRef.current);
+    pendingToggleTimerRef.current = setTimeout(() => {
+      pendingToggleRef.current = false;
+      pendingToggleTimerRef.current = null;
+    }, 120);
     Animated.spring(swipeX, {
       toValue: 0,
       friction: 7,
@@ -121,7 +128,8 @@ export function TaskItem({
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         if (swipeResetTimerRef.current) clearTimeout(swipeResetTimerRef.current);
-        didSwipeRef.current = false;
+        // PanResponder only grants after |dx| > 6 in onMoveShouldSet*, so a swipe has already started
+        didSwipeRef.current = true;
       },
       onPanResponderMove: (_, gesture) => {
         if (Math.abs(gesture.dx) > 6) {
@@ -178,6 +186,10 @@ export function TaskItem({
     const filterChanged = prevActiveFilterRef.current !== activeFilter;
     prevActiveFilterRef.current = activeFilter;
     pendingToggleRef.current = false;
+    if (pendingToggleTimerRef.current) {
+      clearTimeout(pendingToggleTimerRef.current);
+      pendingToggleTimerRef.current = null;
+    }
 
     if (filterChanged || activeFilter !== 'all' || isAnimatingOut.current) {
       swipeX.stopAnimation();

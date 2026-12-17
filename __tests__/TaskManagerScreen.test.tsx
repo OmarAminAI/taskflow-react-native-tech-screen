@@ -165,6 +165,24 @@ describe('TaskManagerScreen', () => {
       await new Promise((r) => setTimeout(r, 150));
     });
 
+    // Delete button press with > 6px drift + release still triggers delete (tested on seed-7, then undone)
+    const runCard = getByTestId('task-card-seed-7');
+    const runDeleteBtn = getByLabelText('Delete task: Evening 30-minute run');
+    const runDelStart = nextTs;
+    nextTs += 200;
+    await act(async () => {
+      fireEvent(runDeleteBtn, 'responderGrant', makeTouchEvent(0, 0, runDelStart, true, runDelStart));
+      expect(
+        runCard.props.onMoveShouldSetResponderCapture(makeTouchEvent(24, 0, runDelStart + 40, true, runDelStart)),
+      ).toBe(false);
+      fireEvent(runDeleteBtn, 'responderRelease', makeTouchEvent(24, 0, runDelStart + 80, false, runDelStart));
+      fireEvent.press(runDeleteBtn);
+      await new Promise((r) => setTimeout(r, 250));
+    });
+    expect(queryByText('Evening 30-minute run')).toBeNull();
+    fireEvent.press(getByText('Undo'));
+    expect(getByText('Evening 30-minute run')).toBeTruthy();
+
     // Active task renders green Completed flag backdrop; short swipe (< 80px) snaps back without toggling
     expect(getAllByText('Completed').length).toBeGreaterThan(0);
     expect(swipeCard(activeCard, 45)).toEqual({ captured: true, moved: true });
@@ -181,6 +199,19 @@ describe('TaskManagerScreen', () => {
       activeCard.props.onResponderGrant(makeTouchEvent(0, 0, clickStartTs, true, clickStartTs));
       activeCard.props.onResponderMove(makeTouchEvent(45, 0, clickStartTs + 60, true, clickStartTs));
       activeCard.props.onResponderRelease(makeTouchEvent(45, 0, clickStartTs + 100, false, clickStartTs));
+      fireEvent(activeToggle, 'press');
+    });
+    expect(getByText('4 of 8 done')).toBeTruthy();
+
+    // Capture-then-immediate-release (without a subsequent onResponderMove) also suppresses synthetic onPress
+    act(() => {
+      const immStartTs = nextTs;
+      nextTs += 200;
+      expect(
+        activeCard.props.onMoveShouldSetResponderCapture(makeTouchEvent(45, 0, immStartTs + 30, true, immStartTs)),
+      ).toBe(true);
+      activeCard.props.onResponderGrant(makeTouchEvent(0, 0, immStartTs, true, immStartTs));
+      activeCard.props.onResponderRelease(makeTouchEvent(45, 0, immStartTs + 60, false, immStartTs));
       fireEvent(activeToggle, 'press');
     });
     expect(getByText('4 of 8 done')).toBeTruthy();

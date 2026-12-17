@@ -176,7 +176,12 @@ describe('TaskManagerScreen', () => {
     );
     fireEvent.press(getByLabelText('Next week'));
     fireEvent.press(getByLabelText('Next week'));
+    fireEvent.press(getByLabelText('Next week'));
+    expect(getByText(/0\/0 done/)).toBeTruthy();
+
     fireEvent.press(getByLabelText('Previous week'));
+    fireEvent.press(getByLabelText('Previous week'));
+    expect(queryByText(/0\/0 done/)).toBeNull();
 
     // Navigate CalendarGrid month rapidly 3x forward and 3x back, verifying month title changes
     const monthNames = [

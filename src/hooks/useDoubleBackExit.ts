@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import type { DockTab } from '../components/BottomDock';
 import type { AppView } from '../types/task';
@@ -27,7 +27,9 @@ export function useDoubleBackExit({
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const latestRef = useRef({ activeView, prevMainView, onNavigate });
-  latestRef.current = { activeView, prevMainView, onNavigate };
+  useLayoutEffect(() => {
+    latestRef.current = { activeView, prevMainView, onNavigate };
+  }, [activeView, prevMainView, onNavigate]);
 
   const disarmExit = () => {
     if (exitTimerRef.current) {

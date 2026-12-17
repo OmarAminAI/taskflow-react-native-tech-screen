@@ -1,11 +1,13 @@
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
-import { BackHandler, Text, View } from 'react-native';
+import { Animated, BackHandler, Text, View } from 'react-native';
 import type { DockTab } from '../src/components/BottomDock';
+import { ExitToast } from '../src/components/ExitToast';
 import {
   EXIT_CONFIRM_TIMEOUT_MS,
   useDoubleBackExit,
 } from '../src/hooks/useDoubleBackExit';
+import { resolveThemeColors } from '../src/theme/tokens';
 import type { AppView } from '../src/types/task';
 
 function BackHarness({
@@ -30,7 +32,7 @@ function BackHarness({
 }
 
 describe('useDoubleBackExit', () => {
-  it('navigates back from Settings/Dashboard and exits only on double back press within 2s on Tasks', () => {
+  it('navigates back from Settings/Dashboard, disarms on view change, and exits on double back within 2s', () => {
     jest.useFakeTimers();
     let capturedHandler: Parameters<typeof BackHandler.addEventListener>[1] | null = null;
     const removeSpy = jest.fn();
@@ -41,7 +43,6 @@ describe('useDoubleBackExit', () => {
         return { remove: removeSpy };
       });
     const exitSpy = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => {});
-
     const fireBack = () => capturedHandler!({} as never);
 
     try {
@@ -76,6 +77,16 @@ describe('useDoubleBackExit', () => {
       expect(getByTestId('prompt').props.children).toBe('true');
       expect(exitSpy).not.toHaveBeenCalled();
 
+      // Navigating away from 'tasks' while armed disarms the prompt and requires 2 presses upon return
+      rerender(<BackHarness activeView="dashboard" prevMainView="dashboard" onNavigate={onNavigate} />);
+      expect(getByTestId('prompt').props.children).toBe('false');
+      rerender(<BackHarness activeView="tasks" prevMainView="tasks" onNavigate={onNavigate} />);
+      act(() => {
+        expect(fireBack()).toBe(true);
+      });
+      expect(getByTestId('prompt').props.children).toBe('true');
+      expect(exitSpy).not.toHaveBeenCalled();
+
       // Timeout expires -> disarms prompt, next press re-arms instead of exiting
       act(() => {
         jest.advanceTimersByTime(EXIT_CONFIRM_TIMEOUT_MS);
@@ -96,13 +107,57 @@ describe('useDoubleBackExit', () => {
       expect(exitSpy).toHaveBeenCalledTimes(1);
       expect(getByTestId('prompt').props.children).toBe('false');
 
-      // Unmount removes subscription cleanly
+      // Re-arm and unmount while timer is active: cleans up subscription and timer safely
+      act(() => {
+        expect(fireBack()).toBe(true);
+      });
+      expect(getByTestId('prompt').props.children).toBe('true');
       unmount();
       expect(removeSpy).toHaveBeenCalledTimes(1);
+      act(() => {
+        jest.advanceTimersByTime(EXIT_CONFIRM_TIMEOUT_MS);
+      });
     } finally {
       addSpy.mockRestore();
       exitSpy.mockRestore();
       jest.useRealTimers();
     }
+  });
+});
+
+describe('ExitToast', () => {
+  it('renders only when visible, supports offsetAboveUndo, and cleans up animations on unmount', () => {
+    const colors = resolveThemeColors('dusk', 'light', 'light', false);
+    const timingSpy = jest.spyOn(Animated, 'timing');
+
+    // Initial mount with visible=false should not render or run hide animation
+    const { queryByText, getByTestId, getByText, rerender, unmount } = render(
+      <ExitToast visible={false} offsetAboveUndo={false} colors={colors} />,
+    );
+    expect(queryByText('Press back again to exit')).toBeNull();
+    expect(timingSpy).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 160 }),
+    );
+
+    // Becoming visible renders with pointerEvents="none" and accessibilityLiveRegion="polite"
+    rerender(<ExitToast visible offsetAboveUndo colors={colors} />);
+    expect(getByText('Press back again to exit')).toBeTruthy();
+    const container = getByTestId('exit-toast');
+    expect(container.props.pointerEvents).toBe('none');
+    expect(container.props.accessibilityLiveRegion).toBe('polite');
+
+    // Toggling offsetAboveUndo off animates with 140ms delay to avoid colliding with UndoToast exit
+    timingSpy.mockClear();
+    rerender(<ExitToast visible offsetAboveUndo={false} colors={colors} />);
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 0, duration: 180, delay: 140 }),
+    );
+
+    // Hiding and unmounting mid-animation cleans up safely
+    rerender(<ExitToast visible={false} offsetAboveUndo={false} colors={colors} />);
+    unmount();
+    timingSpy.mockRestore();
   });
 });

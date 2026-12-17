@@ -16,45 +16,73 @@ export function ExitToast({
 }: ExitToastProps) {
   const [rendered, setRendered] = useState(visible);
   const anim = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const offsetY = useRef(new Animated.Value(offsetAboveUndo ? -56 : 0)).current;
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      if (!visible) return;
+    }
+
+    let running: Animated.CompositeAnimation;
     if (visible) {
       setRendered(true);
-      Animated.timing(anim, {
+      running = Animated.timing(anim, {
         toValue: 1,
         duration: 180,
         useNativeDriver: true,
-      }).start();
-      return;
+      });
+      running.start();
+    } else {
+      running = Animated.timing(anim, {
+        toValue: 0,
+        duration: 160,
+        useNativeDriver: true,
+      });
+      running.start(({ finished }) => {
+        if (finished) setRendered(false);
+      });
     }
 
-    Animated.timing(anim, {
-      toValue: 0,
-      duration: 160,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) setRendered(false);
-    });
+    return () => {
+      running.stop();
+      anim.stopAnimation();
+    };
   }, [visible, anim]);
+
+  useEffect(() => {
+    const running = Animated.timing(offsetY, {
+      toValue: offsetAboveUndo ? -56 : 0,
+      duration: 180,
+      delay: offsetAboveUndo ? 0 : 140,
+      useNativeDriver: true,
+    });
+    running.start();
+    return () => {
+      running.stop();
+      offsetY.stopAnimation();
+    };
+  }, [offsetAboveUndo, offsetY]);
 
   if (!rendered) return null;
 
-  const translateY = anim.interpolate({
+  const entryTranslateY = anim.interpolate({
     inputRange: [0, 1],
     outputRange: [12, 0],
   });
 
   return (
     <Animated.View
+      testID="exit-toast"
       pointerEvents="none"
       accessibilityLiveRegion="polite"
       style={[
         styles.toast,
         {
-          bottom: offsetAboveUndo ? 140 : 84,
           backgroundColor: colors.ink,
           opacity: anim,
-          transform: [{ translateY }],
+          transform: [{ translateY: Animated.add(entryTranslateY, offsetY) }],
         },
       ]}
     >
@@ -68,6 +96,7 @@ export function ExitToast({
 const styles = StyleSheet.create({
   toast: {
     position: 'absolute',
+    bottom: 84,
     alignSelf: 'center',
     borderRadius: RADII.pill,
     paddingHorizontal: SPACING.xl,

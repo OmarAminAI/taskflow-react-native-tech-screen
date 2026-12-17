@@ -95,7 +95,7 @@ describe('TaskManagerScreen', () => {
     expect(getByText('25%')).toBeTruthy();
   });
 
-  it('toggles task completion in All (slow un-scratch), Active (slides right), Done (slides left), and via swipe gestures', () => {
+  it('toggles task completion in All (slow un-scratch), Active (slides right), Done (slides left), and via swipe gestures', async () => {
     const { getAllByText, getByLabelText, getByTestId, getByText, queryByText } = renderApp();
 
     expect(getByText('4 of 8 done')).toBeTruthy();
@@ -151,6 +151,11 @@ describe('TaskManagerScreen', () => {
       expect.objectContaining({ toValue: 0, duration: 380 }),
     );
     expect(getByText('4 of 8 done')).toBeTruthy();
+
+    // Flush 0ms post-swipe flag reset tick before tapping in Active tab
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
 
     // In Active tab: completing slides card right (+360) and removes from Active
     fireEvent.press(getByText('Active (4)'));

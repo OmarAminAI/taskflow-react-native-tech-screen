@@ -38,6 +38,7 @@ export function TaskItem({
   const swipeX = useRef(new Animated.Value(0)).current;
   const isAnimatingOut = useRef(false);
   const didSwipeRef = useRef(false);
+  const swipeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     Animated.timing(entrance, {
@@ -48,6 +49,7 @@ export function TaskItem({
     }).start();
 
     return () => {
+      if (swipeResetTimerRef.current) clearTimeout(swipeResetTimerRef.current);
       entrance.stopAnimation();
       exitAnim.stopAnimation();
       swipeX.stopAnimation();
@@ -92,6 +94,14 @@ export function TaskItem({
     onToggle(task.id);
   };
 
+  const scheduleSwipeFlagReset = () => {
+    if (swipeResetTimerRef.current) clearTimeout(swipeResetTimerRef.current);
+    swipeResetTimerRef.current = setTimeout(() => {
+      didSwipeRef.current = false;
+      swipeResetTimerRef.current = null;
+    }, 0);
+  };
+
   const panResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, gesture) =>
@@ -104,6 +114,7 @@ export function TaskItem({
         Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
+        if (swipeResetTimerRef.current) clearTimeout(swipeResetTimerRef.current);
         didSwipeRef.current = false;
       },
       onPanResponderMove: (_, gesture) => {
@@ -118,6 +129,9 @@ export function TaskItem({
         }
       },
       onPanResponderRelease: (_, gesture) => {
+        if (didSwipeRef.current) {
+          scheduleSwipeFlagReset();
+        }
         const currentTask = latestRef.current.task;
         if (!currentTask.completed && gesture.dx >= SWIPE_THRESHOLD) {
           latestRef.current.commitToggle();
@@ -132,12 +146,12 @@ export function TaskItem({
           friction: 7,
           tension: 110,
           useNativeDriver: true,
-        }).start(() => {
-          didSwipeRef.current = false;
-        });
+        }).start();
       },
       onPanResponderTerminate: () => {
-        didSwipeRef.current = false;
+        if (didSwipeRef.current) {
+          scheduleSwipeFlagReset();
+        }
         Animated.spring(swipeX, {
           toValue: 0,
           friction: 7,
@@ -157,7 +171,6 @@ export function TaskItem({
     swipeX.stopAnimation();
     exitAnim.stopAnimation();
     isAnimatingOut.current = false;
-    didSwipeRef.current = false;
     swipeX.setValue(0);
     exitAnim.setValue(1);
   }, [task.completed, activeFilter, swipeX, exitAnim]);
@@ -251,7 +264,9 @@ export function TaskItem({
         {...panResponder.current.panHandlers}
         style={[
           styles.card,
-          Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null,
+          Platform.OS === 'web'
+            ? ({ userSelect: 'none', touchAction: 'pan-y' } as object)
+            : null,
           {
             backgroundColor: colors.paper,
             borderColor: colors.hairline,
@@ -260,6 +275,9 @@ export function TaskItem({
         ]}
       >
         <Pressable
+          onPressIn={() => {
+            didSwipeRef.current = false;
+          }}
           onPress={() => {
             if (didSwipeRef.current) {
               didSwipeRef.current = false;

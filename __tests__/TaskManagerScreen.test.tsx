@@ -182,13 +182,15 @@ describe('TaskManagerScreen', () => {
     fireEvent(getByLabelText('Pure black AMOLED'), 'valueChange', true);
     fireEvent(getByLabelText('Haptics'), 'valueChange', false);
 
-    // Clear completed tasks (4 completed initially)
+    // Clear completed tasks opens confirmation popup
     fireEvent.press(getByLabelText('Clear completed tasks'));
+    expect(getByText('Clear completed tasks?')).toBeTruthy();
+    fireEvent.press(getByLabelText('Confirm clear'));
 
-    // 2-tap Clear all tasks
+    // Clear all tasks opens confirmation popup
     fireEvent.press(getByLabelText('Clear all tasks'));
-    expect(getByText('Tap again to confirm')).toBeTruthy();
-    fireEvent.press(getByLabelText('Tap again to confirm clear all tasks'));
+    expect(getByText('Clear all tasks?')).toBeTruthy();
+    fireEvent.press(getByLabelText('Confirm clear'));
 
     fireEvent.press(getByLabelText('Go back'));
     expect(getByText('0 of 0 done')).toBeTruthy();

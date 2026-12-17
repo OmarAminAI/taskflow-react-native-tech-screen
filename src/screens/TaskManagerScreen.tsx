@@ -71,11 +71,27 @@ export function TaskManagerScreen() {
 
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewTransition = useRef(new Animated.Value(1)).current;
+  const themeAnim = useRef(new Animated.Value(1)).current;
+  const prevCanvasRef = useRef<string | null>(null);
+  const [fromCanvas, setFromCanvas] = useState<string | null>(null);
 
   const colors = useMemo(
     () => resolveThemeColors(themeId, colorMode, systemScheme, pureBlack),
     [themeId, colorMode, systemScheme, pureBlack],
   );
+
+  useEffect(() => {
+    if (prevCanvasRef.current && prevCanvasRef.current !== colors.canvas) {
+      setFromCanvas(prevCanvasRef.current);
+      themeAnim.setValue(0);
+      Animated.timing(themeAnim, {
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: false,
+      }).start();
+    }
+    prevCanvasRef.current = colors.canvas;
+  }, [colors.canvas, themeAnim]);
 
   useEffect(() => {
     return () => {
@@ -233,18 +249,31 @@ export function TaskManagerScreen() {
     outputRange: [8, 0],
   });
 
-  return (
-    <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: colors.canvas }]}
-      edges={['top', 'left', 'right', 'bottom']}
-    >
-      <StatusBar style={colors.isDark ? 'light' : 'dark'} />
+  const animatedCanvas = themeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [fromCanvas ?? colors.canvas, colors.canvas],
+  });
 
-      <KeyboardAvoidingView
+  const themeContentOpacity = themeAnim.interpolate({
+    inputRange: [0, 0.35, 1],
+    outputRange: [0.85, 0.94, 1],
+  });
+
+  return (
+    <Animated.View style={[styles.safeArea, { backgroundColor: animatedCanvas }]}>
+      <SafeAreaView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        edges={['top', 'left', 'right', 'bottom']}
       >
-        <View style={styles.outerCenter}>
+        <StatusBar style={colors.isDark ? 'light' : 'dark'} />
+
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Animated.View
+            style={[styles.outerCenter, { opacity: themeContentOpacity }]}
+          >
           <View style={styles.container}>
             <ScrollView
               contentContainerStyle={styles.scrollContent}
@@ -393,9 +422,10 @@ export function TaskManagerScreen() {
               />
             )}
           </View>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Animated.View>
   );
 }
 

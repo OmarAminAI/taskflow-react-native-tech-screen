@@ -1,5 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { RADII, SPACING, THEME_PRESETS } from '../theme/tokens';
 import type { ColorMode, ThemeColors, ThemeId } from '../types/task';
 
@@ -17,6 +24,8 @@ interface SettingsViewProps {
   onClearCompleted: () => void;
   onClearAll: () => void;
 }
+
+type ConfirmAction = 'completed' | 'all' | null;
 
 const MODES: readonly { id: ColorMode; label: string }[] = [
   { id: 'system', label: 'System' },
@@ -38,29 +47,27 @@ export function SettingsView({
   onClearCompleted,
   onClearAll,
 }: SettingsViewProps) {
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
-  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
 
-  useEffect(() => {
-    return () => {
-      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
-    };
-  }, []);
-
-  const handleClearAllPress = () => {
-    if (!confirmClearAll) {
-      setConfirmClearAll(true);
-      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
-      confirmTimerRef.current = setTimeout(() => {
-        setConfirmClearAll(false);
-      }, 3000);
-      return;
+  const handleConfirm = () => {
+    if (confirmAction === 'completed') {
+      onClearCompleted();
+    } else if (confirmAction === 'all') {
+      onClearAll();
     }
-
-    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
-    setConfirmClearAll(false);
-    onClearAll();
+    setConfirmAction(null);
   };
+
+  const modalTitle =
+    confirmAction === 'completed'
+      ? 'Clear completed tasks?'
+      : 'Clear all tasks?';
+  const modalBody =
+    confirmAction === 'completed'
+      ? `This will permanently remove ${completedCount} completed ${
+          completedCount === 1 ? 'task' : 'tasks'
+        }.`
+      : 'This will permanently remove all tasks from your list.';
 
   return (
     <View style={styles.container}>
@@ -123,12 +130,13 @@ export function SettingsView({
                 accessibilityRole="radio"
                 accessibilityLabel={preset.name}
                 accessibilityState={{ checked: active }}
-                style={[
+                style={({ pressed }) => [
                   styles.themeCard,
                   {
                     backgroundColor: colors.paper,
                     borderColor: active ? colors.accent : colors.hairline,
                     borderWidth: active ? 1.5 : 1,
+                    transform: [{ scale: pressed ? 0.96 : 1 }],
                   },
                 ]}
               >
@@ -220,7 +228,7 @@ export function SettingsView({
         </Text>
 
         <Pressable
-          onPress={onClearCompleted}
+          onPress={() => setConfirmAction('completed')}
           accessibilityRole="button"
           accessibilityLabel="Clear completed tasks"
           style={[styles.actionRow, { borderColor: colors.hairline }]}
@@ -234,17 +242,17 @@ export function SettingsView({
         </Pressable>
 
         <Pressable
-          onPress={handleClearAllPress}
+          onPress={() => setConfirmAction('all')}
           accessibilityRole="button"
-          accessibilityLabel={
-            confirmClearAll ? 'Tap again to confirm clear all tasks' : 'Clear all tasks'
-          }
+          accessibilityLabel="Clear all tasks"
           style={[styles.actionRow, { borderColor: colors.hairline }]}
         >
           <Text style={[styles.actionText, { color: colors.danger }]}>
-            {confirmClearAll ? 'Tap again to confirm' : 'Clear all tasks'}
+            Clear all tasks
           </Text>
-          <Text style={[styles.actionMeta, { color: colors.danger }]}>Reset</Text>
+          <Text style={[styles.actionMeta, { color: colors.danger }]}>
+            Reset
+          </Text>
         </Pressable>
       </View>
 
@@ -262,6 +270,70 @@ export function SettingsView({
           all Credits to Omar Amin
         </Text>
       </View>
+
+      {/* Confirmation Popup Modal */}
+      <Modal
+        visible={confirmAction !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmAction(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            accessibilityViewIsModal
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: colors.paper,
+                borderColor: colors.hairline,
+              },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: colors.ink }]}>
+              {modalTitle}
+            </Text>
+            <Text style={[styles.modalBody, { color: colors.midGray }]}>
+              {modalBody}
+            </Text>
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setConfirmAction(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel clear"
+                style={[
+                  styles.modalBtn,
+                  {
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor: colors.hairline,
+                  },
+                ]}
+              >
+                <Text style={[styles.modalBtnText, { color: colors.ink }]}>
+                  Cancel
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleConfirm}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm clear"
+                style={[
+                  styles.modalBtn,
+                  {
+                    backgroundColor: colors.danger,
+                    borderColor: colors.danger,
+                  },
+                ]}
+              >
+                <Text style={[styles.modalBtnText, { color: '#ffffff' }]}>
+                  Clear
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -377,6 +449,46 @@ const styles = StyleSheet.create({
   },
   creditsText: {
     fontSize: 13,
+    fontWeight: '600',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.xl,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: RADII.card,
+    borderWidth: 1,
+    padding: SPACING.xl,
+    gap: SPACING.md,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    letterSpacing: -0.3,
+  },
+  modalBody: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  modalBtn: {
+    flex: 1,
+    paddingVertical: SPACING.sm + 3,
+    borderRadius: RADII.interactive,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  modalBtnText: {
+    fontSize: 14,
     fontWeight: '600',
   },
 });

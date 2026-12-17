@@ -103,8 +103,8 @@ export function useTaskCardGesture({
     }, 0);
   };
 
-  const latestRef = useRef({ id, completed, activeFilter, onToggle, commitToggle });
-  latestRef.current = { id, completed, activeFilter, onToggle, commitToggle };
+  const latestRef = useRef({ id, completed, activeFilter, onToggle, onDelete, commitToggle });
+  latestRef.current = { id, completed, activeFilter, onToggle, onDelete, commitToggle };
 
   const panResponder = useRef(
     PanResponder.create({
@@ -173,10 +173,12 @@ export function useTaskCardGesture({
   useEffect(() => {
     const filterChanged = prevActiveFilterRef.current !== activeFilter;
     prevActiveFilterRef.current = activeFilter;
-    pendingToggleRef.current = false;
-    if (pendingToggleTimerRef.current) {
-      clearTimeout(pendingToggleTimerRef.current);
-      pendingToggleTimerRef.current = null;
+    if (filterChanged) {
+      pendingToggleRef.current = false;
+      if (pendingToggleTimerRef.current) {
+        clearTimeout(pendingToggleTimerRef.current);
+        pendingToggleTimerRef.current = null;
+      }
     }
 
     if (filterChanged || activeFilter !== 'all' || isAnimatingOut.current) {
@@ -205,7 +207,7 @@ export function useTaskCardGesture({
       }),
     ]).start(({ finished }) => {
       if (finished) {
-        onDelete(id);
+        latestRef.current.onDelete(latestRef.current.id);
       }
     });
   };

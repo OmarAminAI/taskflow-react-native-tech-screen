@@ -155,6 +155,11 @@ describe('TaskManagerScreen', () => {
     expect(swipeCard(activeCard, 95)).toEqual({ captured: true, moved: true });
     expect(getByText('5 of 8 done')).toBeTruthy();
 
+    // Wait for 120ms double-tap lock before immediate reverse swipe
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 140));
+    });
+
     const completedCard = getByTestId('task-card-seed-6');
 
     // Completed task renders red Undone flag; full left swipe (<= -80px) marks it active + slow un-scratch (380ms)

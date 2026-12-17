@@ -118,14 +118,17 @@ export function taskCollectionReducer(
     case 'DISMISS_UNDO':
       return state.pendingUndo ? { ...state, pendingUndo: null } : state;
 
-    case 'CLEAR_COMPLETED':
+    case 'CLEAR_COMPLETED': {
+      if (!state.tasks.some((t) => t.completed)) return state;
       return {
         ...state,
         tasks: state.tasks.filter((t) => !t.completed),
         pendingUndo: null,
       };
+    }
 
     case 'CLEAR_ALL':
+      if (state.tasks.length === 0 && !state.pendingUndo) return state;
       return {
         ...state,
         tasks: [],
@@ -238,6 +241,8 @@ export function useTaskCollection(
     todayIso,
     createInitialCollectionState,
   );
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackRef = useRef(onFeedback);
   feedbackRef.current = onFeedback;
@@ -283,6 +288,7 @@ export function useTaskCollection(
 
   const deleteTask = useCallback(
     (id: string) => {
+      if (!stateRef.current.tasks.some((t) => t.id === id)) return;
       feedbackRef.current?.('light');
       dispatch({ type: 'DELETE_TASK', id });
       clearUndoTimer();
@@ -295,18 +301,21 @@ export function useTaskCollection(
   );
 
   const undoDelete = useCallback(() => {
+    if (!stateRef.current.pendingUndo) return;
     feedbackRef.current?.('light');
     clearUndoTimer();
     dispatch({ type: 'UNDO_DELETE' });
   }, [clearUndoTimer]);
 
   const clearCompleted = useCallback(() => {
+    if (!stateRef.current.tasks.some((t) => t.completed)) return;
     feedbackRef.current?.('light');
     clearUndoTimer();
     dispatch({ type: 'CLEAR_COMPLETED' });
   }, [clearUndoTimer]);
 
   const clearAll = useCallback(() => {
+    if (stateRef.current.tasks.length === 0 && !stateRef.current.pendingUndo) return;
     feedbackRef.current?.('light');
     clearUndoTimer();
     dispatch({ type: 'CLEAR_ALL' });

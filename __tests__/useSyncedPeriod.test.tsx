@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { Pressable, Text, View } from 'react-native';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { useSyncedPeriod } from '../src/hooks/useSyncedPeriod';
 
 function PeriodHarness({
@@ -28,25 +28,36 @@ function PeriodHarness({
 }
 
 describe('useSyncedPeriod', () => {
-  it('steps periods manually and syncs automatically when selectedDate changes', () => {
-    const { getByTestId, rerender } = render(
-      <PeriodHarness anchorIso="2026-12-17" selectedDate={null} />,
+  it('steps periods manually, syncs with selectedDate and anchorIso, and cleans up on unmount', () => {
+    const timingSpy = jest.spyOn(Animated, 'timing');
+    const { getByTestId, rerender, unmount } = render(
+      <PeriodHarness anchorIso="2026-12-17" selectedDate="2026-11-05" />,
     );
 
     const dec2026 = 2026 * 12 + 11;
-    expect(getByTestId('period').props.children).toBe(String(dec2026));
+    const nov2026 = dec2026 - 1;
+    expect(getByTestId('period').props.children).toBe(String(nov2026));
 
+    // Selecting another day in the SAME period (cmp === 0) does not re-trigger transition
+    timingSpy.mockClear();
+    rerender(<PeriodHarness anchorIso="2026-12-17" selectedDate="2026-11-20" />);
+    expect(timingSpy).not.toHaveBeenCalled();
+
+    // Stepping forward triggers transition
     act(() => {
       fireEvent.press(getByTestId('next'));
     });
+    expect(getByTestId('period').props.children).toBe(String(dec2026));
+    expect(timingSpy).toHaveBeenCalled();
+
+    // Clearing selectedDate preserves current period; changing anchorIso while null syncs to new anchor
+    rerender(<PeriodHarness anchorIso="2026-12-17" selectedDate={null} />);
+    expect(getByTestId('period').props.children).toBe(String(dec2026));
+
+    rerender(<PeriodHarness anchorIso="2027-01-01" selectedDate={null} />);
     expect(getByTestId('period').props.children).toBe(String(dec2026 + 1));
 
-    // Selecting a date in November 2026 syncs period back
-    rerender(<PeriodHarness anchorIso="2026-12-17" selectedDate="2026-11-05" />);
-    expect(getByTestId('period').props.children).toBe(String(dec2026 - 1));
-
-    // Clearing selectedDate preserves current period
-    rerender(<PeriodHarness anchorIso="2026-12-17" selectedDate={null} />);
-    expect(getByTestId('period').props.children).toBe(String(dec2026 - 1));
+    unmount();
+    timingSpy.mockRestore();
   });
 });

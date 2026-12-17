@@ -24,14 +24,27 @@ export function useSyncedPeriod<T>({
   distance = 18,
   duration = 240,
 }: SyncedPeriodOptions<T>) {
-  const fnsRef = useRef({ resolvePeriod, comparePeriods, stepPeriod });
-  fnsRef.current = { resolvePeriod, comparePeriods, stepPeriod };
+  const cfgRef = useRef({
+    resolvePeriod,
+    comparePeriods,
+    stepPeriod,
+    distance,
+    duration,
+  });
+  cfgRef.current = {
+    resolvePeriod,
+    comparePeriods,
+    stepPeriod,
+    distance,
+    duration,
+  };
 
   const [period, setPeriod] = useState<T>(() =>
     resolvePeriod(selectedDate ?? anchorIso),
   );
   const periodRef = useRef(period);
   periodRef.current = period;
+  const prevAnchorRef = useRef(anchorIso);
 
   const slideX = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -47,22 +60,23 @@ export function useSyncedPeriod<T>({
 
   const triggerTransition = useCallback(
     (direction: -1 | 1) => {
+      const { distance: dist, duration: dur } = cfgRef.current;
       activeAnimRef.current?.stop();
       slideX.stopAnimation();
       fadeAnim.stopAnimation();
-      slideX.setValue(direction * distance);
+      slideX.setValue(direction * dist);
       fadeAnim.setValue(0.35);
 
       const anim = Animated.parallel([
         Animated.timing(slideX, {
           toValue: 0,
-          duration,
+          duration: dur,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(fadeAnim, {
           toValue: 1,
-          duration,
+          duration: dur,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -75,27 +89,36 @@ export function useSyncedPeriod<T>({
         }
       });
     },
-    [distance, duration, fadeAnim, slideX],
+    [fadeAnim, slideX],
   );
 
   useEffect(() => {
-    if (!selectedDate) return;
-    const { resolvePeriod: resolve, comparePeriods: compare } = fnsRef.current;
-    const target = resolve(selectedDate);
-    const cmp = compare(target, periodRef.current);
+    if (!selectedDate) {
+      if (prevAnchorRef.current === anchorIso) return;
+      prevAnchorRef.current = anchorIso;
+      const target = cfgRef.current.resolvePeriod(anchorIso);
+      const cmp = cfgRef.current.comparePeriods(target, periodRef.current);
+      if (cmp === 0) return;
+      periodRef.current = target;
+      setPeriod(target);
+      triggerTransition(cmp > 0 ? 1 : -1);
+      return;
+    }
+
+    prevAnchorRef.current = anchorIso;
+    const target = cfgRef.current.resolvePeriod(selectedDate);
+    const cmp = cfgRef.current.comparePeriods(target, periodRef.current);
     if (cmp === 0) return;
     periodRef.current = target;
     setPeriod(target);
     triggerTransition(cmp > 0 ? 1 : -1);
-  }, [selectedDate, triggerTransition]);
+  }, [selectedDate, anchorIso, triggerTransition]);
 
   const step = useCallback(
     (delta: -1 | 1) => {
-      setPeriod((prev) => {
-        const next = fnsRef.current.stepPeriod(prev, delta);
-        periodRef.current = next;
-        return next;
-      });
+      const next = cfgRef.current.stepPeriod(periodRef.current, delta);
+      periodRef.current = next;
+      setPeriod(next);
       triggerTransition(delta);
     },
     [triggerTransition],

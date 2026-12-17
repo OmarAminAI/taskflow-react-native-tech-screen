@@ -4,7 +4,7 @@ import { Animated } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TaskManagerScreen } from '../src/screens/TaskManagerScreen';
-import { formatIsoDate, formatShortDate, UNDO_TIMEOUT_MS } from '../src/constants/tasks';
+import { formatIsoDate, formatShortDate, UNDO_TIMEOUT_MS, WEEKDAYS } from '../src/constants/tasks';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -225,6 +225,41 @@ describe('TaskManagerScreen', () => {
     fireEvent.press(getByLabelText('Previous month'));
     fireEvent.press(getByLabelText('Previous month'));
     expect(getByText(currentTitle)).toBeTruthy();
+
+    // Sync: selecting a day in CalendarGrid 2 months ahead syncs WeeklySparklineChart to that week
+    const twoAhead = new Date(now.getFullYear(), now.getMonth() + 2, 15);
+    const twoAheadIso = formatIsoDate(twoAhead);
+    const twoAheadSun = new Date(
+      twoAhead.getFullYear(),
+      twoAhead.getMonth(),
+      twoAhead.getDate() - twoAhead.getDay(),
+    );
+    const twoAheadSat = new Date(
+      twoAheadSun.getFullYear(),
+      twoAheadSun.getMonth(),
+      twoAheadSun.getDate() + 6,
+    );
+    const syncedWeekRange = `${formatShortDate(formatIsoDate(twoAheadSun))} – ${formatShortDate(formatIsoDate(twoAheadSat))}`;
+
+    fireEvent.press(getByLabelText('Next month'));
+    fireEvent.press(getByLabelText('Next month'));
+    fireEvent.press(getByLabelText(`${twoAheadIso}: 0 of 0 tasks done`));
+    expect(getByText(new RegExp(syncedWeekRange))).toBeTruthy();
+
+    // Vice versa: navigating WeeklySparklineChart to today's week and tapping today syncs CalendarGrid back to currentMonth
+    fireEvent.press(getByLabelText('Show all days'));
+    const weeksToJumpBack = Math.round(
+      (new Date(twoAheadSun.getFullYear(), twoAheadSun.getMonth(), twoAheadSun.getDate()).getTime() -
+        new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay()).getTime()) /
+        (7 * 24 * 60 * 60 * 1000),
+    );
+    for (let i = 0; i < weeksToJumpBack; i += 1) {
+      fireEvent.press(getByLabelText('Previous week'));
+    }
+    const todayChipLabel = `${WEEKDAYS[now.getDay()]} ${now.getDate()}: 1 of 3 tasks done`;
+    fireEvent.press(getByLabelText(todayChipLabel));
+    expect(getByText(currentTitle)).toBeTruthy();
+    fireEvent.press(getByLabelText('Show all days'));
 
     // Scope Dashboard to today via WeeklySparklineChart Su–Sa day chip
     const today = new Date();

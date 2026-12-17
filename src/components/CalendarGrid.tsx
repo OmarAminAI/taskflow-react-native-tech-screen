@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatIsoDate, parseIsoDate, WEEKDAYS } from '../constants/tasks';
@@ -47,7 +47,27 @@ export function CalendarGrid({
     year: initialDate.getFullYear(),
     monthIndex: initialDate.getMonth(),
   }));
+  const yearMonthRef = useRef({ year, monthIndex });
+  yearMonthRef.current = { year, monthIndex };
   const { animatedStyle, triggerTransition } = useDirectionalSlideFade();
+
+  useEffect(() => {
+    if (!selectedDate) return;
+    const target = parseIsoDate(selectedDate);
+    const targetYear = target.getFullYear();
+    const targetMonth = target.getMonth();
+    const current = yearMonthRef.current;
+    if (targetYear === current.year && targetMonth === current.monthIndex) {
+      return;
+    }
+
+    const direction: -1 | 1 =
+      targetYear * 12 + targetMonth > current.year * 12 + current.monthIndex
+        ? 1
+        : -1;
+    setYearMonth({ year: targetYear, monthIndex: targetMonth });
+    triggerTransition(direction);
+  }, [selectedDate, triggerTransition]);
 
   const firstWeekday = new Date(year, monthIndex, 1).getDay();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();

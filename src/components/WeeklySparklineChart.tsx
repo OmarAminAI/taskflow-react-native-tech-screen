@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,16 @@ const DEFAULT_CHART_WIDTH = 280;
 const CHART_HEIGHT = 82;
 const PAD_X = 12;
 const PAD_Y = 10;
+const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
+
+function getSundayTimestamp(iso: string): number {
+  const date = parseIsoDate(iso);
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() - date.getDay(),
+  ).getTime();
+}
 
 function buildSmoothPath(
   values: number[],
@@ -59,8 +69,22 @@ export function WeeklySparklineChart({
   onSelectDate,
 }: WeeklySparklineChartProps) {
   const [weekOffset, setWeekOffset] = useState(0);
+  const weekOffsetRef = useRef(0);
+  weekOffsetRef.current = weekOffset;
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH);
   const { animatedStyle, triggerTransition } = useDirectionalSlideFade();
+
+  useEffect(() => {
+    if (!selectedDate) return;
+    const targetOffset = Math.round(
+      (getSundayTimestamp(selectedDate) - getSundayTimestamp(todayIso)) /
+        MS_PER_WEEK,
+    );
+    if (targetOffset === weekOffsetRef.current) return;
+    const direction: -1 | 1 = targetOffset > weekOffsetRef.current ? 1 : -1;
+    setWeekOffset(targetOffset);
+    triggerTransition(direction);
+  }, [selectedDate, todayIso, triggerTransition]);
 
   const stepWeek = (delta: -1 | 1) => {
     setWeekOffset((w) => w + delta);

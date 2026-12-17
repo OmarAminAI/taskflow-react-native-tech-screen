@@ -200,7 +200,8 @@ export function SettingsView({
             onValueChange={onTogglePureBlack}
             accessibilityLabel="Pure black AMOLED"
             trackColor={{ false: colors.hairline, true: colors.accent }}
-            thumbColor="#ffffff"
+            thumbColor={pureBlack ? '#ffffff' : '#a1a1aa'}
+            {...({ activeThumbColor: '#ffffff' } as object)}
           />
         </View>
 
@@ -218,7 +219,8 @@ export function SettingsView({
             onValueChange={onToggleHaptics}
             accessibilityLabel="Haptics"
             trackColor={{ false: colors.hairline, true: colors.accent }}
-            thumbColor="#ffffff"
+            thumbColor={hapticsEnabled ? '#ffffff' : '#a1a1aa'}
+            {...({ activeThumbColor: '#ffffff' } as object)}
           />
         </View>
       </View>

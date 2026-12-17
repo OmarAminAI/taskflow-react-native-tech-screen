@@ -20,6 +20,8 @@ function renderApp() {
 }
 
 describe('TaskManagerScreen', () => {
+  let timingSpy: jest.SpyInstance;
+
   beforeAll(() => {
     const instant = (value: Animated.Value, config: { toValue?: number }) => ({
       start: (cb?: (res: { finished: boolean }) => void) => {
@@ -31,11 +33,15 @@ describe('TaskManagerScreen', () => {
       stop: jest.fn(),
       reset: jest.fn(),
     });
-    jest.spyOn(Animated, 'timing').mockImplementation(instant as never);
+    timingSpy = jest.spyOn(Animated, 'timing').mockImplementation(instant as never);
     jest.spyOn(Animated, 'spring').mockImplementation(instant as never);
     jest.spyOn(Animated, 'loop').mockImplementation(
       () => ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() }) as never,
     );
+  });
+
+  afterAll(() => {
+    jest.restoreAllMocks();
   });
 
   it('adds a trimmed task, ignores whitespace-only input, and updates Today SloshGauge', () => {
@@ -64,6 +70,12 @@ describe('TaskManagerScreen', () => {
     fireEvent.press(addBtn);
 
     expect(getByText('Ship Expo Task Manager')).toBeTruthy();
+
+    // Add a task for Today (default) and verify Today SloshGauge updates from 1/3 (33%) to 1/4 (25%)
+    fireEvent.changeText(input, 'Today priority check');
+    fireEvent.press(addBtn);
+    expect(getByText('1 of 4 tasks done')).toBeTruthy();
+    expect(getByText('25%')).toBeTruthy();
   });
 
   it('toggles task completion and updates progress summary', () => {
@@ -140,19 +152,30 @@ describe('TaskManagerScreen', () => {
     expect(queryByText('Write Jest component tests')).toBeNull();
   });
 
-  it('navigates to Dashboard via BottomDock, scopes by day, and drills down to Tasks', () => {
-    const { getAllByLabelText, getByLabelText, getByText, queryByText } = renderApp();
+  it('navigates to Dashboard via BottomDock, navigates weeks, scopes by day, and drills down to Tasks', () => {
+    const { getByLabelText, getByText, queryByText } = renderApp();
 
     fireEvent.press(getByLabelText('Dashboard'));
     expect(getByText('Context Meter')).toBeTruthy();
     expect(getByText('Weekly Activity')).toBeTruthy();
 
-    // Scope Dashboard to today via WeeklySparklineChart / CalendarGrid day tap
-    const todayIso = new Date();
-    const mm = String(todayIso.getMonth() + 1).padStart(2, '0');
-    const dd = String(todayIso.getDate()).padStart(2, '0');
-    const iso = `${todayIso.getFullYear()}-${mm}-${dd}`;
-    fireEvent.press(getAllByLabelText(`${iso}: 1 of 3 tasks done`)[0]);
+    // Navigate WeeklySparklineChart to previous week and back
+    fireEvent.press(getByLabelText('Previous week'));
+    expect(getByText(/0\/0 done/)).toBeTruthy();
+    fireEvent.press(getByLabelText('Next week'));
+
+    // Scope Dashboard to today via WeeklySparklineChart Su–Sa day chip
+    const today = new Date();
+    const weekdays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+    const dayLabel = weekdays[today.getDay()];
+    const dayNum = today.getDate();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(dayNum).padStart(2, '0');
+    const iso = `${today.getFullYear()}-${mm}-${dd}`;
+
+    const sparkChip = getByLabelText(`${dayLabel} ${dayNum}: 1 of 3 tasks done`);
+    fireEvent.press(sparkChip);
+    expect(sparkChip.props.accessibilityState.selected).toBe(true);
     expect(getByText(`Viewing: ${iso}`)).toBeTruthy();
     expect(getByText('Day Total')).toBeTruthy();
 
@@ -165,7 +188,7 @@ describe('TaskManagerScreen', () => {
     expect(getByText('Add SpringCheck completion animation')).toBeTruthy();
   });
 
-  it('opens Settings from top-right gear, switches mode/theme/toggles, clears data, and shows credits', () => {
+  it('opens Settings from top-right gear, animates theme switches, confirms/cancels clear data, and shows credits', () => {
     const { getByLabelText, getByText, queryByText } = renderApp();
 
     fireEvent.press(getByLabelText('Open settings'));
@@ -176,16 +199,31 @@ describe('TaskManagerScreen', () => {
     fireEvent.press(getByText('Dark'));
     expect(getByText('✓ Dark')).toBeTruthy();
 
+    timingSpy.mockClear();
     fireEvent.press(getByLabelText('Ember'));
     expect(getByText('✓ Ember')).toBeTruthy();
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 1, duration: 260, useNativeDriver: false }),
+    );
 
-    fireEvent(getByLabelText('Pure black AMOLED'), 'valueChange', true);
-    fireEvent(getByLabelText('Haptics'), 'valueChange', false);
+    const amoledSwitch = getByLabelText('Pure black AMOLED');
+    const hapticsSwitch = getByLabelText('Haptics');
+    fireEvent(amoledSwitch, 'valueChange', true);
+    fireEvent(hapticsSwitch, 'valueChange', false);
+    expect(getByLabelText('Pure black AMOLED').props.value).toBe(true);
+    expect(getByLabelText('Haptics').props.value).toBe(false);
 
-    // Clear completed tasks opens confirmation popup
+    // Cancel clear completed tasks preserves all tasks
     fireEvent.press(getByLabelText('Clear completed tasks'));
     expect(getByText('Clear completed tasks?')).toBeTruthy();
+    fireEvent.press(getByLabelText('Cancel clear'));
+    expect(queryByText('Clear completed tasks?')).toBeNull();
+
+    // Confirm clear completed tasks removes the 4 completed tasks and disables the button
+    fireEvent.press(getByLabelText('Clear completed tasks'));
     fireEvent.press(getByLabelText('Confirm clear'));
+    expect(getByLabelText('Clear completed tasks').props.accessibilityState.disabled).toBe(true);
 
     // Clear all tasks opens confirmation popup
     fireEvent.press(getByLabelText('Clear all tasks'));

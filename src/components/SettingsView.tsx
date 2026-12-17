@@ -25,7 +25,7 @@ interface SettingsViewProps {
   onClearAll: () => void;
 }
 
-type ConfirmAction = 'completed' | 'all' | null;
+type ConfirmAction = 'completed' | 'all';
 
 const MODES: readonly { id: ColorMode; label: string }[] = [
   { id: 'system', label: 'System' },
@@ -47,15 +47,25 @@ export function SettingsView({
   onClearCompleted,
   onClearAll,
 }: SettingsViewProps) {
-  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>('completed');
+  const [modalVisible, setModalVisible] = useState(false);
+
+  const openConfirmModal = (action: ConfirmAction) => {
+    setConfirmAction(action);
+    setModalVisible(true);
+  };
+
+  const closeConfirmModal = () => {
+    setModalVisible(false);
+  };
 
   const handleConfirm = () => {
     if (confirmAction === 'completed') {
       onClearCompleted();
-    } else if (confirmAction === 'all') {
+    } else {
       onClearAll();
     }
-    setConfirmAction(null);
+    setModalVisible(false);
   };
 
   const modalTitle =
@@ -228,10 +238,18 @@ export function SettingsView({
         </Text>
 
         <Pressable
-          onPress={() => setConfirmAction('completed')}
+          onPress={() => openConfirmModal('completed')}
+          disabled={completedCount === 0}
           accessibilityRole="button"
           accessibilityLabel="Clear completed tasks"
-          style={[styles.actionRow, { borderColor: colors.hairline }]}
+          accessibilityState={{ disabled: completedCount === 0 }}
+          style={[
+            styles.actionRow,
+            {
+              borderColor: colors.hairline,
+              opacity: completedCount === 0 ? 0.45 : 1,
+            },
+          ]}
         >
           <Text style={[styles.actionText, { color: colors.ink }]}>
             Clear completed tasks
@@ -242,7 +260,7 @@ export function SettingsView({
         </Pressable>
 
         <Pressable
-          onPress={() => setConfirmAction('all')}
+          onPress={() => openConfirmModal('all')}
           accessibilityRole="button"
           accessibilityLabel="Clear all tasks"
           style={[styles.actionRow, { borderColor: colors.hairline }]}
@@ -273,12 +291,18 @@ export function SettingsView({
 
       {/* Confirmation Popup Modal */}
       <Modal
-        visible={confirmAction !== null}
+        visible={modalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setConfirmAction(null)}
+        onRequestClose={closeConfirmModal}
       >
         <View style={styles.modalBackdrop}>
+          <Pressable
+            style={styles.backdropDismiss}
+            onPress={closeConfirmModal}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss confirmation"
+          />
           <View
             accessibilityViewIsModal
             style={[
@@ -298,7 +322,7 @@ export function SettingsView({
 
             <View style={styles.modalActions}>
               <Pressable
-                onPress={() => setConfirmAction(null)}
+                onPress={closeConfirmModal}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel clear"
                 style={[
@@ -457,6 +481,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.xl,
+  },
+  backdropDismiss: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   modalCard: {
     width: '100%',

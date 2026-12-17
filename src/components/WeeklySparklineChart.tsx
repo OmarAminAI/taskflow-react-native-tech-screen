@@ -19,33 +19,35 @@ interface WeeklySparklineChartProps {
   onSelectDate: (iso: string) => void;
 }
 
-const CHART_WIDTH = 280;
+const DEFAULT_CHART_WIDTH = 280;
 const CHART_HEIGHT = 82;
+const PAD_X = 12;
+const PAD_Y = 10;
 
 function buildSmoothPath(
   values: number[],
   maxVal: number,
+  width: number,
 ): { line: string; area: string; points: { x: number; y: number }[] } {
-  const padX = 12;
-  const padY = 10;
-  const innerW = CHART_WIDTH - padX * 2;
-  const innerH = CHART_HEIGHT - padY * 2;
+  const innerW = Math.max(1, width - PAD_X * 2);
+  const innerH = CHART_HEIGHT - PAD_Y * 2;
+  const baselineY = PAD_Y + innerH;
 
   const points = values.map((v, i) => ({
-    x: padX + (i / (values.length - 1)) * innerW,
-    y: padY + innerH - (v / maxVal) * innerH,
+    x: PAD_X + (i / (values.length - 1)) * innerW,
+    y: baselineY - (v / maxVal) * innerH,
   }));
 
   const line = points
     .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
     .join(' ');
-  const area = `${line} L ${points[points.length - 1].x.toFixed(1)} ${CHART_HEIGHT} L ${points[0].x.toFixed(1)} ${CHART_HEIGHT} Z`;
+  const area = `${line} L ${points[points.length - 1].x.toFixed(1)} ${baselineY} L ${points[0].x.toFixed(1)} ${baselineY} Z`;
 
   return { line, area, points };
 }
 
 /**
- * Weekly sparkline chart with Prev/Next week navigation and interactive day nodes.
+ * Weekly sparkline chart with Prev/Next week navigation and interactive Su–Sa day chips.
  * Displays total vs completed tasks across Su–Sa; tapping a day scopes the Dashboard.
  */
 export function WeeklySparklineChart({
@@ -56,6 +58,7 @@ export function WeeklySparklineChart({
   onSelectDate,
 }: WeeklySparklineChartProps) {
   const [weekOffset, setWeekOffset] = useState(0);
+  const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH);
 
   const todayDate = parseIsoDate(todayIso);
   const sunday = new Date(
@@ -85,10 +88,12 @@ export function WeeklySparklineChart({
   const totalSeries = buildSmoothPath(
     days.map((d) => d.total),
     maxVal,
+    chartWidth,
   );
   const doneSeries = buildSmoothPath(
     days.map((d) => d.done),
     maxVal,
+    chartWidth,
   );
 
   const weekTotal = days.reduce((sum, d) => sum + d.total, 0);
@@ -136,12 +141,19 @@ export function WeeklySparklineChart({
         </Pressable>
       </View>
 
-      <View style={styles.chartWrap}>
+      <View
+        style={styles.chartWrap}
+        onLayout={(e) => {
+          const measured = Math.round(e.nativeEvent.layout.width);
+          if (measured > 0 && measured !== chartWidth) {
+            setChartWidth(measured);
+          }
+        }}
+      >
         <Svg
-          width="100%"
+          width={chartWidth}
           height={CHART_HEIGHT}
-          viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-          preserveAspectRatio="none"
+          viewBox={`0 0 ${chartWidth} ${CHART_HEIGHT}`}
         >
           <Defs>
             <LinearGradient id="weeklyDoneGrad" x1="0" y1="0" x2="0" y2="1">
@@ -161,7 +173,9 @@ export function WeeklySparklineChart({
           />
 
           {/* Completed tasks area + line */}
-          <Path d={doneSeries.area} fill="url(#weeklyDoneGrad)" />
+          {weekDone > 0 && (
+            <Path d={doneSeries.area} fill="url(#weeklyDoneGrad)" />
+          )}
           <Path
             d={doneSeries.line}
             fill="none"
@@ -264,6 +278,7 @@ const styles = StyleSheet.create({
   chartWrap: {
     width: '100%',
     paddingVertical: 2,
+    alignItems: 'center',
   },
   daysRow: {
     flexDirection: 'row',

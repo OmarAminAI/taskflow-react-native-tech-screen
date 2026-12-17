@@ -16,7 +16,7 @@ A clean, tactile **Task Manager** mobile and web application built with **Expo**
 ### Interactive Analytics & Calendar (`Dashboard` View)
 - **Context Meter:** 40-mark segmented radial dial with an expandable category breakdown and pin-to-filter interaction.
 - **2×2 Interactive KPI Grid:** `Total Tasks`, `Active`, `Done`, and `High Priority` cards that drill straight into the filtered `Tasks` view on tap.
-- **Weekly Activity Sparkline Chart:** 7-day SVG area+line sparkline (`Su`–`Sa`) with `←` / `→` week navigation and interactive day nodes.
+- **Weekly Activity Sparkline Chart:** 7-day SVG area+line sparkline (`Su`–`Sa`) with `←` / `→` week navigation and interactive `Su–Sa` day chips.
 - **Monthly Calendar Grid:** Each day displays its task count and a rectangular vertical completion pole (theme-colored bottom fill for completed tasks, muted gray track on top for active/missed tasks).
 - **Day-Scoped Inspection:** Tapping any day in the Weekly Chart or Calendar scopes `ContextMeter` and the KPI Grid to that specific day's tasks.
 
@@ -25,7 +25,7 @@ A clean, tactile **Task Manager** mobile and web application built with **Expo**
 - **Mode:** `System`, `Dark`, or `Light`.
 - **9 Theme Presets:** `Dusk`, `Ember`, `Monochrome`, `Catppuccin`, `Nord`, `Rosé Pine`, `Solarized`, `Dracula`, `Everforest`.
 - **Toggles:** `Pure black (AMOLED)` and `Haptics`.
-- **Data Management:** `Clear completed tasks` and 2-tap `Clear all tasks`.
+- **Data Management:** `Clear completed tasks` and `Clear all tasks` with a themed confirmation modal.
 
 ---
 
@@ -69,7 +69,7 @@ src/
 | `@expo/vector-icons` | UI icons (`Ionicons`) for settings, filters, tags, calendar, and delete |
 | `expo-haptics` | Tactile feedback on task actions and navigation (gracefully no-ops on Web) |
 | `react-native-safe-area-context` | Safe area insets for notched iOS and Android devices |
-| `react-native-svg` | Vector rendering for `ContextMeter`, `SloshGauge` wave, and `SpringCheck` tick |
+| `react-native-svg` | Vector rendering for `ContextMeter`, `SloshGauge` wave, `SpringCheck` tick, and `WeeklySparklineChart` |
 | `jest-expo` & `@testing-library/react-native` | Dev-only automated component & interaction testing |
 
 ---

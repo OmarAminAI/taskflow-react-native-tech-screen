@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
@@ -43,6 +43,23 @@ import { triggerLightHaptic, triggerSelectionHaptic } from '../utils/haptics';
 
 const SORT_CYCLE: readonly SortOption[] = ['newest', 'priority', 'dueDate'];
 
+function interpolateHex(fromHex: string, toHex: string, t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  const parse = (hex: string) => {
+    const clean = hex.replace('#', '');
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  };
+  const [r1, g1, b1] = parse(fromHex);
+  const [r2, g2, b2] = parse(toHex);
+  const lerp = (a: number, b: number) => Math.round(a + (b - a) * clamped);
+  const toHexByte = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${toHexByte(lerp(r1, r2))}${toHexByte(lerp(g1, g2))}${toHexByte(lerp(b1, b2))}`;
+}
+
 /**
  * Root Task Manager screen.
  * Owns all local component state (`useState`) and passes explicit props down to presentational views.
@@ -72,25 +89,39 @@ export function TaskManagerScreen() {
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewTransition = useRef(new Animated.Value(1)).current;
   const themeAnim = useRef(new Animated.Value(1)).current;
-  const prevCanvasRef = useRef<string | null>(null);
-  const [fromCanvas, setFromCanvas] = useState<string | null>(null);
+  const [canvasPair, setCanvasPair] = useState<{ from: string; to: string } | null>(null);
+  const activePairRef = useRef<{ from: string; to: string } | null>(null);
 
   const colors = useMemo(
     () => resolveThemeColors(themeId, colorMode, systemScheme, pureBlack),
     [themeId, colorMode, systemScheme, pureBlack],
   );
 
-  useEffect(() => {
-    if (prevCanvasRef.current && prevCanvasRef.current !== colors.canvas) {
-      setFromCanvas(prevCanvasRef.current);
-      themeAnim.setValue(0);
-      Animated.timing(themeAnim, {
-        toValue: 1,
-        duration: 260,
-        useNativeDriver: false,
-      }).start();
+  useLayoutEffect(() => {
+    const currentPair = activePairRef.current;
+    if (!currentPair) {
+      const initial = { from: colors.canvas, to: colors.canvas };
+      activePairRef.current = initial;
+      setCanvasPair(initial);
+      return;
     }
-    prevCanvasRef.current = colors.canvas;
+
+    if (currentPair.to === colors.canvas) return;
+
+    let startHex = currentPair.to;
+    themeAnim.stopAnimation((val) => {
+      startHex = interpolateHex(currentPair.from, currentPair.to, val);
+    });
+
+    const nextPair = { from: startHex, to: colors.canvas };
+    activePairRef.current = nextPair;
+    setCanvasPair(nextPair);
+    themeAnim.setValue(0);
+    Animated.timing(themeAnim, {
+      toValue: 1,
+      duration: 260,
+      useNativeDriver: false,
+    }).start();
   }, [colors.canvas, themeAnim]);
 
   useEffect(() => {
@@ -251,7 +282,10 @@ export function TaskManagerScreen() {
 
   const animatedCanvas = themeAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [fromCanvas ?? colors.canvas, colors.canvas],
+    outputRange: [
+      canvasPair?.from ?? colors.canvas,
+      canvasPair?.to ?? colors.canvas,
+    ],
   });
 
   const themeContentOpacity = themeAnim.interpolate({

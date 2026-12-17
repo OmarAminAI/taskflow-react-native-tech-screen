@@ -163,9 +163,23 @@ describe('TaskManagerScreen', () => {
     expect(getByText('Weekly Activity')).toBeTruthy();
 
     // Navigate WeeklySparklineChart to previous week and back
+    timingSpy.mockClear();
     fireEvent.press(getByLabelText('Previous week'));
     expect(getByText(/0\/0 done/)).toBeTruthy();
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 240, useNativeDriver: true }),
+    );
     fireEvent.press(getByLabelText('Next week'));
+
+    // Navigate CalendarGrid month forward and back
+    timingSpy.mockClear();
+    fireEvent.press(getByLabelText('Next month'));
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 240, useNativeDriver: true }),
+    );
+    fireEvent.press(getByLabelText('Previous month'));
 
     // Scope Dashboard to today via WeeklySparklineChart Su–Sa day chip
     const today = new Date();

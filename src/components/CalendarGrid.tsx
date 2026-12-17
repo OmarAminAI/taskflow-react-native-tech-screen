@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatIsoDate, parseIsoDate, WEEKDAYS } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
@@ -44,9 +44,32 @@ export function CalendarGrid({
   const initialDate = parseIsoDate(todayIso);
   const [year, setYear] = useState(initialDate.getFullYear());
   const [monthIndex, setMonthIndex] = useState(initialDate.getMonth());
+  const slideX = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
 
   const firstWeekday = new Date(year, monthIndex, 1).getDay();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+  const animateMonthTransition = (direction: -1 | 1) => {
+    slideX.stopAnimation();
+    fadeAnim.stopAnimation();
+    slideX.setValue(direction * 18);
+    fadeAnim.setValue(0.35);
+    Animated.parallel([
+      Animated.timing(slideX, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
 
   const handlePrevMonth = () => {
     if (monthIndex === 0) {
@@ -55,6 +78,7 @@ export function CalendarGrid({
     } else {
       setMonthIndex((m) => m - 1);
     }
+    animateMonthTransition(-1);
   };
 
   const handleNextMonth = () => {
@@ -64,6 +88,7 @@ export function CalendarGrid({
     } else {
       setMonthIndex((m) => m + 1);
     }
+    animateMonthTransition(1);
   };
 
   const selectedTasks = selectedDate
@@ -115,7 +140,15 @@ export function CalendarGrid({
         ))}
       </View>
 
-      <View style={styles.grid}>
+      <Animated.View
+        style={[
+          styles.grid,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateX: slideX }],
+          },
+        ]}
+      >
         {Array.from({ length: firstWeekday }, (_, i) => (
           <View key={`empty-${i}`} style={styles.cellSlot} />
         ))}
@@ -175,7 +208,7 @@ export function CalendarGrid({
             </View>
           );
         })}
-      </View>
+      </Animated.View>
 
       <View style={[styles.footer, { borderTopColor: colors.hairline }]}>
         <Text style={[styles.calloutText, { color: colors.midGray }]}>

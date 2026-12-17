@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -59,6 +59,30 @@ export function WeeklySparklineChart({
 }: WeeklySparklineChartProps) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH);
+  const slideX = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  const stepWeek = (delta: -1 | 1) => {
+    setWeekOffset((w) => w + delta);
+    slideX.stopAnimation();
+    fadeAnim.stopAnimation();
+    slideX.setValue(delta * 18);
+    fadeAnim.setValue(0.35);
+    Animated.parallel([
+      Animated.timing(slideX, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
 
   const todayDate = parseIsoDate(todayIso);
   const sunday = new Date(
@@ -112,7 +136,7 @@ export function WeeklySparklineChart({
     >
       <View style={styles.headerRow}>
         <Pressable
-          onPress={() => setWeekOffset((w) => w - 1)}
+          onPress={() => stepWeek(-1)}
           accessibilityRole="button"
           accessibilityLabel="Previous week"
           hitSlop={8}
@@ -131,7 +155,7 @@ export function WeeklySparklineChart({
         </View>
 
         <Pressable
-          onPress={() => setWeekOffset((w) => w + 1)}
+          onPress={() => stepWeek(1)}
           accessibilityRole="button"
           accessibilityLabel="Next week"
           hitSlop={8}
@@ -141,105 +165,112 @@ export function WeeklySparklineChart({
         </Pressable>
       </View>
 
-      <View
-        style={styles.chartWrap}
-        onLayout={(e) => {
-          const measured = Math.round(e.nativeEvent.layout.width);
-          if (measured > 0 && measured !== chartWidth) {
-            setChartWidth(measured);
-          }
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [{ translateX: slideX }],
         }}
       >
-        <Svg
-          width={chartWidth}
-          height={CHART_HEIGHT}
-          viewBox={`0 0 ${chartWidth} ${CHART_HEIGHT}`}
+        <View
+          style={styles.chartWrap}
+          onLayout={(e) => {
+            const measured = Math.round(e.nativeEvent.layout.width);
+            if (measured > 0 && measured !== chartWidth) {
+              setChartWidth(measured);
+            }
+          }}
         >
-          <Defs>
-            <LinearGradient id="weeklyDoneGrad" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor={colors.poleFill} stopOpacity={0.32} />
-              <Stop offset="100%" stopColor={colors.poleFill} stopOpacity={0.0} />
-            </LinearGradient>
-          </Defs>
+          <Svg
+            width={chartWidth}
+            height={CHART_HEIGHT}
+            viewBox={`0 0 ${chartWidth} ${CHART_HEIGHT}`}
+          >
+            <Defs>
+              <LinearGradient id="weeklyDoneGrad" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor={colors.poleFill} stopOpacity={0.32} />
+                <Stop offset="100%" stopColor={colors.poleFill} stopOpacity={0.0} />
+              </LinearGradient>
+            </Defs>
 
-          {/* Total tasks baseline */}
-          <Path
-            d={totalSeries.line}
-            fill="none"
-            stroke={colors.poleTrack}
-            strokeWidth={2}
-            strokeDasharray="4 3"
-            strokeLinecap="round"
-          />
+            {/* Total tasks baseline */}
+            <Path
+              d={totalSeries.line}
+              fill="none"
+              stroke={colors.poleTrack}
+              strokeWidth={2}
+              strokeDasharray="4 3"
+              strokeLinecap="round"
+            />
 
-          {/* Completed tasks area + line */}
-          {weekDone > 0 && (
-            <Path d={doneSeries.area} fill="url(#weeklyDoneGrad)" />
-          )}
-          <Path
-            d={doneSeries.line}
-            fill="none"
-            stroke={colors.poleFill}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+            {/* Completed tasks area + line */}
+            {weekDone > 0 && (
+              <Path d={doneSeries.area} fill="url(#weeklyDoneGrad)" />
+            )}
+            <Path
+              d={doneSeries.line}
+              fill="none"
+              stroke={colors.poleFill}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
 
-          {doneSeries.points.map((pt, i) => {
-            const isSelected = selectedDate === days[i].iso;
+            {doneSeries.points.map((pt, i) => {
+              const isSelected = selectedDate === days[i].iso;
+              return (
+                <Circle
+                  key={days[i].iso}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={isSelected ? 5 : 3.2}
+                  fill={isSelected ? colors.accent : colors.poleFill}
+                  stroke={colors.paper}
+                  strokeWidth={1.5}
+                />
+              );
+            })}
+          </Svg>
+        </View>
+
+        <View style={styles.daysRow}>
+          {days.map((day) => {
+            const isSelected = selectedDate === day.iso;
             return (
-              <Circle
-                key={days[i].iso}
-                cx={pt.x}
-                cy={pt.y}
-                r={isSelected ? 5 : 3.2}
-                fill={isSelected ? colors.accent : colors.poleFill}
-                stroke={colors.paper}
-                strokeWidth={1.5}
-              />
+              <Pressable
+                key={day.iso}
+                onPress={() => onSelectDate(day.iso)}
+                accessibilityRole="button"
+                accessibilityLabel={`${day.label} ${day.dayNumber}: ${day.done} of ${day.total} tasks done`}
+                accessibilityState={{ selected: isSelected }}
+                style={[
+                  styles.dayChip,
+                  {
+                    backgroundColor: isSelected ? colors.accent : 'transparent',
+                    borderColor: isSelected ? colors.accent : 'transparent',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.dayLabel,
+                    { color: isSelected ? colors.accentFg : colors.ink },
+                  ]}
+                >
+                  {day.label}
+                </Text>
+                <Text
+                  style={[
+                    styles.dayCount,
+                    { color: isSelected ? colors.accentFg : colors.midGray },
+                  ]}
+                >
+                  {day.total > 0 ? `${day.done}/${day.total}` : '0'}
+                </Text>
+              </Pressable>
             );
           })}
-        </Svg>
-      </View>
-
-      <View style={styles.daysRow}>
-        {days.map((day) => {
-          const isSelected = selectedDate === day.iso;
-          return (
-            <Pressable
-              key={day.iso}
-              onPress={() => onSelectDate(day.iso)}
-              accessibilityRole="button"
-              accessibilityLabel={`${day.label} ${day.dayNumber}: ${day.done} of ${day.total} tasks done`}
-              accessibilityState={{ selected: isSelected }}
-              style={[
-                styles.dayChip,
-                {
-                  backgroundColor: isSelected ? colors.accent : 'transparent',
-                  borderColor: isSelected ? colors.accent : 'transparent',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.dayLabel,
-                  { color: isSelected ? colors.accentFg : colors.ink },
-                ]}
-              >
-                {day.label}
-              </Text>
-              <Text
-                style={[
-                  styles.dayCount,
-                  { color: isSelected ? colors.accentFg : colors.midGray },
-                ]}
-              >
-                {day.total > 0 ? `${day.done}/${day.total}` : '0'}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+        </View>
+      </Animated.View>
     </View>
   );
 }

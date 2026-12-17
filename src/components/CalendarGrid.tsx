@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatIsoDate, parseIsoDate, WEEKDAYS } from '../constants/tasks';
+import { useDirectionalSlideFade } from '../hooks/useDirectionalSlideFade';
 import { RADII, SPACING } from '../theme/tokens';
 import type { Task, ThemeColors } from '../types/task';
 
@@ -42,53 +43,23 @@ export function CalendarGrid({
   onOpenDayInTasks,
 }: CalendarGridProps) {
   const initialDate = parseIsoDate(todayIso);
-  const [year, setYear] = useState(initialDate.getFullYear());
-  const [monthIndex, setMonthIndex] = useState(initialDate.getMonth());
-  const slideX = useRef(new Animated.Value(0)).current;
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const [{ year, monthIndex }, setYearMonth] = useState(() => ({
+    year: initialDate.getFullYear(),
+    monthIndex: initialDate.getMonth(),
+  }));
+  const { animatedStyle, triggerTransition } = useDirectionalSlideFade();
 
   const firstWeekday = new Date(year, monthIndex, 1).getDay();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
 
-  const animateMonthTransition = (direction: -1 | 1) => {
-    slideX.stopAnimation();
-    fadeAnim.stopAnimation();
-    slideX.setValue(direction * 18);
-    fadeAnim.setValue(0.35);
-    Animated.parallel([
-      Animated.timing(slideX, {
-        toValue: 0,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
-  const handlePrevMonth = () => {
-    if (monthIndex === 0) {
-      setMonthIndex(11);
-      setYear((y) => y - 1);
-    } else {
-      setMonthIndex((m) => m - 1);
-    }
-    animateMonthTransition(-1);
-  };
-
-  const handleNextMonth = () => {
-    if (monthIndex === 11) {
-      setMonthIndex(0);
-      setYear((y) => y + 1);
-    } else {
-      setMonthIndex((m) => m + 1);
-    }
-    animateMonthTransition(1);
+  const stepMonth = (delta: -1 | 1) => {
+    setYearMonth(({ year: y, monthIndex: m }) => {
+      const next = m + delta;
+      if (next < 0) return { year: y - 1, monthIndex: 11 };
+      if (next > 11) return { year: y + 1, monthIndex: 0 };
+      return { year: y, monthIndex: next };
+    });
+    triggerTransition(delta);
   };
 
   const selectedTasks = selectedDate
@@ -108,7 +79,7 @@ export function CalendarGrid({
     >
       <View style={styles.headerRow}>
         <Pressable
-          onPress={handlePrevMonth}
+          onPress={() => stepMonth(-1)}
           accessibilityRole="button"
           accessibilityLabel="Previous month"
           hitSlop={8}
@@ -122,7 +93,7 @@ export function CalendarGrid({
         </Text>
 
         <Pressable
-          onPress={handleNextMonth}
+          onPress={() => stepMonth(1)}
           accessibilityRole="button"
           accessibilityLabel="Next month"
           hitSlop={8}
@@ -140,15 +111,7 @@ export function CalendarGrid({
         ))}
       </View>
 
-      <Animated.View
-        style={[
-          styles.grid,
-          {
-            opacity: fadeAnim,
-            transform: [{ translateX: slideX }],
-          },
-        ]}
-      >
+      <Animated.View style={[styles.grid, animatedStyle]}>
         {Array.from({ length: firstWeekday }, (_, i) => (
           <View key={`empty-${i}`} style={styles.cellSlot} />
         ))}
@@ -240,6 +203,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: SPACING.lg,
     gap: SPACING.md,
+    overflow: 'hidden',
   },
   headerRow: {
     flexDirection: 'row',

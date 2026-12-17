@@ -38,6 +38,7 @@ src/
 ├── types/task.ts              # Domain & theme TypeScript interfaces
 ├── theme/tokens.ts            # 9 theme presets + semantic color resolver
 ├── constants/tasks.ts         # Sample tasks, categories, priorities, date helpers
+├── hooks/useDirectionalSlideFade.ts # Smooth directional slide-fade animation hook
 ├── utils/haptics.ts           # Safe expo-haptics wrapper
 ├── components/
 │   ├── Header.tsx             # Title, progress summary, Settings gear / Back button

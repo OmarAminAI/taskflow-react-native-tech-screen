@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -8,6 +8,7 @@ import {
   parseIsoDate,
   WEEKDAYS,
 } from '../constants/tasks';
+import { useDirectionalSlideFade } from '../hooks/useDirectionalSlideFade';
 import { RADII, SPACING } from '../theme/tokens';
 import type { Task, ThemeColors } from '../types/task';
 
@@ -59,29 +60,11 @@ export function WeeklySparklineChart({
 }: WeeklySparklineChartProps) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH);
-  const slideX = useRef(new Animated.Value(0)).current;
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const { animatedStyle, triggerTransition } = useDirectionalSlideFade();
 
   const stepWeek = (delta: -1 | 1) => {
     setWeekOffset((w) => w + delta);
-    slideX.stopAnimation();
-    fadeAnim.stopAnimation();
-    slideX.setValue(delta * 18);
-    fadeAnim.setValue(0.35);
-    Animated.parallel([
-      Animated.timing(slideX, {
-        toValue: 0,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
+    triggerTransition(delta);
   };
 
   const todayDate = parseIsoDate(todayIso);
@@ -165,12 +148,7 @@ export function WeeklySparklineChart({
         </Pressable>
       </View>
 
-      <Animated.View
-        style={{
-          opacity: fadeAnim,
-          transform: [{ translateX: slideX }],
-        }}
-      >
+      <Animated.View style={animatedStyle}>
         <View
           style={styles.chartWrap}
           onLayout={(e) => {
@@ -281,6 +259,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: SPACING.lg,
     gap: SPACING.sm + 2,
+    overflow: 'hidden',
   },
   headerRow: {
     flexDirection: 'row',

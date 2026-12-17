@@ -162,24 +162,51 @@ describe('TaskManagerScreen', () => {
     expect(getByText('Context Meter')).toBeTruthy();
     expect(getByText('Weekly Activity')).toBeTruthy();
 
-    // Navigate WeeklySparklineChart to previous week and back
+    // Navigate WeeklySparklineChart to previous week and rapidly forward 3x / back 2x
     timingSpy.mockClear();
     fireEvent.press(getByLabelText('Previous week'));
     expect(getByText(/0\/0 done/)).toBeTruthy();
     expect(timingSpy).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ duration: 240, useNativeDriver: true }),
+      expect.objectContaining({ toValue: 0, duration: 240, useNativeDriver: true }),
     );
-    fireEvent.press(getByLabelText('Next week'));
-
-    // Navigate CalendarGrid month forward and back
-    timingSpy.mockClear();
-    fireEvent.press(getByLabelText('Next month'));
     expect(timingSpy).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ duration: 240, useNativeDriver: true }),
+      expect.objectContaining({ toValue: 1, duration: 240, useNativeDriver: true }),
     );
+    fireEvent.press(getByLabelText('Next week'));
+    fireEvent.press(getByLabelText('Next week'));
+    fireEvent.press(getByLabelText('Previous week'));
+
+    // Navigate CalendarGrid month rapidly 3x forward and 3x back, verifying month title changes
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    const now = new Date();
+    const currentTitle = `${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+    const threeAhead = new Date(now.getFullYear(), now.getMonth() + 3, 1);
+    const threeAheadTitle = `${monthNames[threeAhead.getMonth()]} ${threeAhead.getFullYear()}`;
+
+    expect(getByText(currentTitle)).toBeTruthy();
+    timingSpy.mockClear();
+    fireEvent.press(getByLabelText('Next month'));
+    fireEvent.press(getByLabelText('Next month'));
+    fireEvent.press(getByLabelText('Next month'));
+    expect(getByText(threeAheadTitle)).toBeTruthy();
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 0, duration: 240, useNativeDriver: true }),
+    );
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 1, duration: 240, useNativeDriver: true }),
+    );
+
     fireEvent.press(getByLabelText('Previous month'));
+    fireEvent.press(getByLabelText('Previous month'));
+    fireEvent.press(getByLabelText('Previous month'));
+    expect(getByText(currentTitle)).toBeTruthy();
 
     // Scope Dashboard to today via WeeklySparklineChart Su–Sa day chip
     const today = new Date();

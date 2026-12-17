@@ -14,15 +14,21 @@ interface AnimatedCollapsibleProps {
  */
 export function AnimatedCollapsible({
   expanded,
-  maxHeight = 360,
+  maxHeight = 240,
   duration = 220,
   children,
 }: AnimatedCollapsibleProps) {
   const [rendered, setRendered] = useState(expanded);
   const progress = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
     activeAnimRef.current?.stop();
 
     if (expanded) {

@@ -45,6 +45,12 @@ export function SpringCheck({ checked, label, colors }: SpringCheckProps) {
     }).start();
   }, [checked, progress]);
 
+  useEffect(() => {
+    return () => {
+      progress.stopAnimation();
+    };
+  }, [progress]);
+
   const boxScale = progress.interpolate({
     inputRange: [0, 0.5, 1],
     outputRange: [1, 1.09, 1],

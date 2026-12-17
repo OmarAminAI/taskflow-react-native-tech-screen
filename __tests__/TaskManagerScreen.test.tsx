@@ -67,12 +67,21 @@ describe('TaskManagerScreen', () => {
     fireEvent.changeText(input, 'a'.repeat(135));
     expect(getByText('135/160')).toBeTruthy();
 
+    // Drawers start collapsed
+    expect(queryByText('TAGS & PRIORITY')).toBeNull();
+    expect(queryByText('DUE DATE (DEFAULTS TO TODAY)')).toBeNull();
+
     // Open Tags & Priority drawer, pick Work + High, then Date drawer -> Tomorrow
     fireEvent.press(getByLabelText('Select tags and priority'));
+    expect(getByText('TAGS & PRIORITY')).toBeTruthy();
     fireEvent.press(getAllByText('Work')[0]);
     fireEvent.press(getAllByText('High')[0]);
     fireEvent.press(getByLabelText('Select due date'));
+    expect(getByText('DUE DATE (DEFAULTS TO TODAY)')).toBeTruthy();
+    expect(queryByText('TAGS & PRIORITY')).toBeNull();
     fireEvent.press(getByText('Tomorrow'));
+    fireEvent.press(getByLabelText('Select due date'));
+    expect(queryByText('DUE DATE (DEFAULTS TO TODAY)')).toBeNull();
 
     fireEvent.changeText(input, '  Ship Expo Task Manager  ');
     fireEvent.press(addBtn);
@@ -86,19 +95,57 @@ describe('TaskManagerScreen', () => {
     expect(getByText('25%')).toBeTruthy();
   });
 
-  it('toggles task completion in All (slow un-scratch), Active (slides right), and Done (slides left)', () => {
-    const { getByLabelText, getByText, queryByText } = renderApp();
+  it('toggles task completion in All (slow un-scratch), Active (slides right), Done (slides left), and via swipe gestures', () => {
+    const { getAllByText, getByLabelText, getByTestId, getByText, queryByText } = renderApp();
 
     expect(getByText('4 of 8 done')).toBeTruthy();
 
-    // In All tab: complete an active task, then un-scratch it slowly (380ms)
-    const activeRow = getByLabelText('Add SpringCheck completion animation, active');
-    fireEvent.press(activeRow);
+    // Active task renders green Completed flag backdrop; short swipe (< 80px) snaps back without toggling
+    const swipeCard = (card: ReturnType<typeof getByTestId>, dx: number) => {
+      const makeTouchEvent = (x: number, timestamp: number, active: boolean) => ({
+        nativeEvent: { pageX: x, pageY: 0, timestamp, touches: active ? [{ pageX: x, pageY: 0 }] : [] },
+        touchHistory: {
+          mostRecentTimeStamp: timestamp,
+          numberActiveTouches: active ? 1 : 0,
+          indexOfSingleActiveTouch: 0,
+          touchBank: [
+            {
+              touchActive: active,
+              startTimeStamp: 0,
+              currentTimeStamp: timestamp,
+              startPageX: 0,
+              startPageY: 0,
+              previousPageX: 0,
+              previousPageY: 0,
+              currentPageX: x,
+              currentPageY: 0,
+            },
+          ],
+        },
+      });
 
+      act(() => {
+        card.props.onResponderGrant(makeTouchEvent(0, 0, true));
+        card.props.onMoveShouldSetResponder(makeTouchEvent(dx, 50, true));
+        card.props.onResponderMove(makeTouchEvent(dx, 50, true));
+        card.props.onResponderRelease(makeTouchEvent(dx, 100, false));
+      });
+    };
+
+    expect(getAllByText('Completed').length).toBeGreaterThan(0);
+    const activeCard = getByTestId('task-card-seed-6');
+    swipeCard(activeCard, 45);
+    expect(getByText('4 of 8 done')).toBeTruthy();
+
+    // Full right swipe (>= 80px) on active task marks it completed
+    swipeCard(activeCard, 95);
     expect(getByText('5 of 8 done')).toBeTruthy();
-    const completedRow = getByLabelText('Add SpringCheck completion animation, completed');
+
+    // Completed task renders red Undone flag; full left swipe (<= -80px) marks it active + slow un-scratch (380ms)
+    const completedCard = getByTestId('task-card-seed-6');
+    expect(getAllByText('Undone').length).toBeGreaterThan(0);
     timingSpy.mockClear();
-    fireEvent.press(completedRow);
+    swipeCard(completedCard, -95);
     expect(timingSpy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ toValue: 0, duration: 380 }),
@@ -169,9 +216,11 @@ describe('TaskManagerScreen', () => {
     expect(queryByText('Evening 30-minute run')).toBeNull();
     expect(getByText('Integrate ContextMeter & SloshGauge')).toBeTruthy();
 
-    // Switch back to All and open collapsible filter drawer
+    // Switch back to All and open collapsible filter drawer (starts collapsed)
     fireEvent.press(getByText('All (8)'));
+    expect(queryByText('Sort: Newest')).toBeNull();
     fireEvent.press(getByLabelText('Toggle sort and filters'));
+    expect(getByText('Sort: Newest')).toBeTruthy();
 
     // Cycle Sort -> Priority
     fireEvent.press(getByText('Sort: Newest'));
@@ -182,11 +231,13 @@ describe('TaskManagerScreen', () => {
     expect(getByText('Evening 30-minute run')).toBeTruthy();
     expect(queryByText('Write Jest component tests')).toBeNull();
 
-    // Clear Low Priority and filter by Health tag
+    // Clear Low Priority and filter by Health tag, then collapse drawer back shut
     fireEvent.press(getAllByText('Low')[0]);
     fireEvent.press(getAllByText('Health')[0]);
     expect(getByText('Evening 30-minute run')).toBeTruthy();
     expect(queryByText('Write Jest component tests')).toBeNull();
+    fireEvent.press(getByLabelText('Toggle sort and filters'));
+    expect(queryByText('Sort: Priority')).toBeNull();
   });
 
   it('navigates to Dashboard via BottomDock, navigates weeks, scopes by day, and drills down to Tasks', () => {
@@ -194,6 +245,11 @@ describe('TaskManagerScreen', () => {
 
     fireEvent.press(getByLabelText('Dashboard'));
     expect(getByText('Context Meter')).toBeTruthy();
+    expect(getByText('Remaining active')).toBeTruthy();
+    fireEvent.press(getByLabelText('Context Meter, 4 / 8 tasks completed'));
+    expect(queryByText('Remaining active')).toBeNull();
+    fireEvent.press(getByLabelText('Context Meter, 4 / 8 tasks completed'));
+    expect(getByText('Remaining active')).toBeTruthy();
     expect(getByText('Weekly Activity')).toBeTruthy();
 
     // Navigate WeeklySparklineChart to previous week and rapidly forward 3x / back 2x

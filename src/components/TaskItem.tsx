@@ -97,21 +97,21 @@ export function TaskItem({
         Math.abs(gesture.dx) > 10 &&
         Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onPanResponderMove: (_, gesture) => {
-        const allowRight = !task.completed;
-        const allowLeft = task.completed;
+        const currentTask = latestRef.current.task;
         if (gesture.dx > 0) {
-          swipeX.setValue(allowRight ? gesture.dx : gesture.dx * 0.15);
+          swipeX.setValue(!currentTask.completed ? gesture.dx : gesture.dx * 0.15);
         } else {
-          swipeX.setValue(allowLeft ? gesture.dx : gesture.dx * 0.15);
+          swipeX.setValue(currentTask.completed ? gesture.dx : gesture.dx * 0.15);
         }
       },
       onPanResponderRelease: (_, gesture) => {
-        if (!task.completed && gesture.dx >= SWIPE_THRESHOLD) {
-          commitToggle();
+        const currentTask = latestRef.current.task;
+        if (!currentTask.completed && gesture.dx >= SWIPE_THRESHOLD) {
+          latestRef.current.commitToggle();
           return;
         }
-        if (task.completed && gesture.dx <= -SWIPE_THRESHOLD) {
-          commitToggle();
+        if (currentTask.completed && gesture.dx <= -SWIPE_THRESHOLD) {
+          latestRef.current.commitToggle();
           return;
         }
         Animated.spring(swipeX, {
@@ -132,48 +132,18 @@ export function TaskItem({
     }),
   );
 
-  // Keep latest task & activeFilter accessible inside PanResponder callbacks
+  // Keep latest task & activeFilter accessible inside the single PanResponder instance
   const latestRef = useRef({ task, activeFilter, onToggle, commitToggle });
   latestRef.current = { task, activeFilter, onToggle, commitToggle };
-  panResponder.current = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) =>
-      !isAnimatingOut.current &&
-      Math.abs(gesture.dx) > 10 &&
-      Math.abs(gesture.dx) > Math.abs(gesture.dy),
-    onPanResponderMove: (_, gesture) => {
-      const currentTask = latestRef.current.task;
-      if (gesture.dx > 0) {
-        swipeX.setValue(!currentTask.completed ? gesture.dx : gesture.dx * 0.15);
-      } else {
-        swipeX.setValue(currentTask.completed ? gesture.dx : gesture.dx * 0.15);
-      }
-    },
-    onPanResponderRelease: (_, gesture) => {
-      const currentTask = latestRef.current.task;
-      if (!currentTask.completed && gesture.dx >= SWIPE_THRESHOLD) {
-        latestRef.current.commitToggle();
-        return;
-      }
-      if (currentTask.completed && gesture.dx <= -SWIPE_THRESHOLD) {
-        latestRef.current.commitToggle();
-        return;
-      }
-      Animated.spring(swipeX, {
-        toValue: 0,
-        friction: 7,
-        tension: 110,
-        useNativeDriver: true,
-      }).start();
-    },
-    onPanResponderTerminate: () => {
-      Animated.spring(swipeX, {
-        toValue: 0,
-        friction: 7,
-        tension: 110,
-        useNativeDriver: true,
-      }).start();
-    },
-  });
+
+  // Reset swipe/exit state when task completion or activeFilter changes to prevent wedged cards
+  useEffect(() => {
+    swipeX.stopAnimation();
+    exitAnim.stopAnimation();
+    isAnimatingOut.current = false;
+    swipeX.setValue(0);
+    exitAnim.setValue(1);
+  }, [task.completed, activeFilter, swipeX, exitAnim]);
 
   const handleDeletePress = () => {
     if (isAnimatingOut.current) return;
@@ -260,6 +230,7 @@ export function TaskItem({
       )}
 
       <Animated.View
+        testID={`task-card-${task.id}`}
         {...panResponder.current.panHandlers}
         style={[
           styles.card,

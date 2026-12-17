@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomDock, type DockTab } from '../components/BottomDock';
 import { DashboardView } from '../components/DashboardView';
 import { EmptyState } from '../components/EmptyState';
+import { ExitToast } from '../components/ExitToast';
 import { FilterBar } from '../components/FilterBar';
 import { Header } from '../components/Header';
 import { SettingsView } from '../components/SettingsView';
@@ -21,6 +22,7 @@ import { TaskInput } from '../components/TaskInput';
 import { TaskItem } from '../components/TaskItem';
 import { UndoToast } from '../components/UndoToast';
 import { formatShortDate, getTodayIso } from '../constants/tasks';
+import { useDoubleBackExit } from '../hooks/useDoubleBackExit';
 import { useTaskCollection } from '../hooks/useTaskCollection';
 import { MAX_CONTAINER_WIDTH, resolveThemeColors, SPACING } from '../theme/tokens';
 import type {
@@ -133,6 +135,12 @@ export function TaskManagerScreen() {
     setActiveView(next);
     animateViewTransition();
   };
+
+  const { exitPromptVisible } = useDoubleBackExit({
+    activeView,
+    prevMainView,
+    onNavigate: switchView,
+  });
 
   const handleDrillToTasks = (
     nextFilter: TaskFilter,
@@ -289,6 +297,12 @@ export function TaskManagerScreen() {
               visible={collection.canUndo}
               colors={colors}
               onUndo={collection.undoDelete}
+            />
+
+            <ExitToast
+              visible={exitPromptVisible}
+              offsetAboveUndo={collection.canUndo}
+              colors={colors}
             />
 
             {activeView !== 'settings' && (

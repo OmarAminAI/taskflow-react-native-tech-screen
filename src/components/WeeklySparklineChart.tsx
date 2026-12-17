@@ -1,21 +1,22 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import {
   addDaysIso,
+  type DailyIndex,
   formatShortDate,
   getWeekOffset,
   getWeekSundayIso,
   parseIsoDate,
   WEEKDAYS,
 } from '../constants/tasks';
-import { useDirectionalSlideFade } from '../hooks/useDirectionalSlideFade';
+import { useSyncedPeriod } from '../hooks/useSyncedPeriod';
 import { RADII, SPACING } from '../theme/tokens';
-import type { Task, ThemeColors } from '../types/task';
+import type { ThemeColors } from '../types/task';
 
 interface WeeklySparklineChartProps {
-  tasks: Task[];
+  dailyIndex: DailyIndex;
   todayIso: string;
   selectedDate: string | null;
   colors: ThemeColors;
@@ -54,33 +55,24 @@ function buildSmoothPath(
  * Displays total vs completed tasks across Su–Sa; tapping a day scopes the Dashboard.
  */
 export function WeeklySparklineChart({
-  tasks,
+  dailyIndex,
   todayIso,
   selectedDate,
   colors,
   onSelectDate,
 }: WeeklySparklineChartProps) {
-  const [weekOffset, setWeekOffset] = useState(() =>
-    selectedDate ? getWeekOffset(selectedDate, todayIso) : 0,
-  );
-  const weekOffsetRef = useRef(weekOffset);
-  weekOffsetRef.current = weekOffset;
+  const {
+    period: weekOffset,
+    step: stepWeek,
+    animatedStyle,
+  } = useSyncedPeriod({
+    anchorIso: todayIso,
+    selectedDate,
+    resolvePeriod: (iso) => getWeekOffset(iso, todayIso),
+    comparePeriods: (a, b) => a - b,
+    stepPeriod: (w, delta) => w + delta,
+  });
   const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH);
-  const { animatedStyle, triggerTransition } = useDirectionalSlideFade();
-
-  useEffect(() => {
-    if (!selectedDate) return;
-    const targetOffset = getWeekOffset(selectedDate, todayIso);
-    if (targetOffset === weekOffsetRef.current) return;
-    const direction: -1 | 1 = targetOffset > weekOffsetRef.current ? 1 : -1;
-    setWeekOffset(targetOffset);
-    triggerTransition(direction);
-  }, [selectedDate, todayIso, triggerTransition]);
-
-  const stepWeek = (delta: -1 | 1) => {
-    setWeekOffset((w) => w + delta);
-    triggerTransition(delta);
-  };
 
   const baseSundayIso = getWeekSundayIso(todayIso);
   const sundayIso = addDaysIso(baseSundayIso, weekOffset * 7);
@@ -88,13 +80,13 @@ export function WeeklySparklineChart({
   const days = Array.from({ length: 7 }, (_, i) => {
     const iso = addDaysIso(sundayIso, i);
     const date = parseIsoDate(iso);
-    const dayTasks = tasks.filter((t) => t.dueDate === iso);
+    const summary = dailyIndex.get(iso);
     return {
       iso,
       dayNumber: date.getDate(),
       label: WEEKDAYS[i],
-      total: dayTasks.length,
-      done: dayTasks.filter((t) => t.completed).length,
+      total: summary?.total ?? 0,
+      done: summary?.completed ?? 0,
     };
   });
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
@@ -20,28 +20,18 @@ import { SloshGauge } from '../components/SloshGauge';
 import { TaskInput } from '../components/TaskInput';
 import { TaskItem } from '../components/TaskItem';
 import { UndoToast } from '../components/UndoToast';
-import {
-  createInitialTasks,
-  formatShortDate,
-  getTodayIso,
-  PRIORITY_RANK,
-  UNDO_TIMEOUT_MS,
-} from '../constants/tasks';
+import { formatShortDate, getTodayIso } from '../constants/tasks';
+import { useTaskCollection } from '../hooks/useTaskCollection';
 import { MAX_CONTAINER_WIDTH, resolveThemeColors, SPACING } from '../theme/tokens';
 import type {
   AppView,
   ColorMode,
-  PendingUndo,
-  SortOption,
-  Task,
   TaskCategory,
   TaskFilter,
   TaskPriority,
   ThemeId,
 } from '../types/task';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../utils/haptics';
-
-const SORT_CYCLE: readonly SortOption[] = ['newest', 'priority', 'dueDate'];
 
 function interpolateHex(fromHex: string, toHex: string, t: number): string {
   const clamped = Math.max(0, Math.min(1, t));
@@ -68,15 +58,8 @@ export function TaskManagerScreen() {
   const systemScheme = useColorScheme();
   const todayIso = useMemo(() => getTodayIso(), []);
 
-  const [tasks, setTasks] = useState<Task[]>(() => createInitialTasks(todayIso));
   const [activeView, setActiveView] = useState<AppView>('tasks');
   const [prevMainView, setPrevMainView] = useState<DockTab>('tasks');
-
-  const [filter, setFilter] = useState<TaskFilter>('all');
-  const [priorityFilter, setPriorityFilter] = useState<TaskPriority | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState<TaskCategory | null>(null);
-  const [dateFilter, setDateFilter] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
 
   const [colorMode, setColorMode] = useState<ColorMode>('system');
   const [themeId, setThemeId] = useState<ThemeId>('dusk');
@@ -84,9 +67,17 @@ export function TaskManagerScreen() {
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
 
   const [selectedDashboardDate, setSelectedDashboardDate] = useState<string | null>(null);
-  const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null);
 
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleFeedback = useCallback(
+    (kind: 'light' | 'selection') => {
+      if (kind === 'light') triggerLightHaptic(hapticsEnabled);
+      else triggerSelectionHaptic(hapticsEnabled);
+    },
+    [hapticsEnabled],
+  );
+
+  const collection = useTaskCollection(todayIso, handleFeedback);
+
   const viewTransition = useRef(new Animated.Value(1)).current;
   const themeAnim = useRef(new Animated.Value(1)).current;
   const [canvasPair, setCanvasPair] = useState<{ from: string; to: string } | null>(null);
@@ -124,12 +115,6 @@ export function TaskManagerScreen() {
     }).start();
   }, [colors.canvas, themeAnim]);
 
-  useEffect(() => {
-    return () => {
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    };
-  }, []);
-
   const animateViewTransition = () => {
     viewTransition.setValue(0);
     Animated.timing(viewTransition, {
@@ -149,131 +134,15 @@ export function TaskManagerScreen() {
     animateViewTransition();
   };
 
-  const handleAddTask = (
-    description: string,
-    category: TaskCategory,
-    priority: TaskPriority,
-    dueDate: string,
-  ) => {
-    triggerLightHaptic(hapticsEnabled);
-    const newTask: Task = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      description,
-      completed: false,
-      category,
-      priority,
-      dueDate,
-      createdAt: Date.now(),
-    };
-    setTasks((prev) => [newTask, ...prev]);
-  };
-
-  const handleToggleTask = (id: string) => {
-    triggerSelectionHaptic(hapticsEnabled);
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === id ? { ...task, completed: !task.completed } : task,
-      ),
-    );
-  };
-
-  const clearPendingUndo = () => {
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
-      undoTimerRef.current = null;
-    }
-    setPendingUndo(null);
-  };
-
-  const handleDeleteTask = (id: string) => {
-    const index = tasks.findIndex((t) => t.id === id);
-    if (index === -1) return;
-
-    triggerLightHaptic(hapticsEnabled);
-    const removed = tasks[index];
-    setTasks((prev) => prev.filter((t) => t.id !== id));
-    setPendingUndo({ task: removed, index });
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    undoTimerRef.current = setTimeout(() => {
-      setPendingUndo(null);
-    }, UNDO_TIMEOUT_MS);
-  };
-
-  const handleUndoDelete = () => {
-    if (!pendingUndo) return;
-    triggerLightHaptic(hapticsEnabled);
-    const { task, index } = pendingUndo;
-    clearPendingUndo();
-    setTasks((prev) => {
-      const insertAt = Math.min(index, prev.length);
-      return [...prev.slice(0, insertAt), task, ...prev.slice(insertAt)];
-    });
-  };
-
   const handleDrillToTasks = (
     nextFilter: TaskFilter,
     nextPriority: TaskPriority | null,
     nextCategory: TaskCategory | null,
     nextDate: string | null,
   ) => {
-    setFilter(nextFilter);
-    setPriorityFilter(nextPriority);
-    setCategoryFilter(nextCategory);
-    setDateFilter(nextDate);
+    collection.drillToFilter(nextFilter, nextPriority, nextCategory, nextDate);
     switchView('tasks');
   };
-
-  const handleCycleSort = () => {
-    triggerSelectionHaptic(hapticsEnabled);
-    setSortBy((prev) => {
-      const nextIndex = (SORT_CYCLE.indexOf(prev) + 1) % SORT_CYCLE.length;
-      return SORT_CYCLE[nextIndex];
-    });
-  };
-
-  const completedCount = useMemo(
-    () => tasks.filter((t) => t.completed).length,
-    [tasks],
-  );
-
-  const counts = useMemo(
-    () => ({
-      all: tasks.length,
-      active: tasks.length - completedCount,
-      done: completedCount,
-    }),
-    [tasks.length, completedCount],
-  );
-
-  const todayTasks = useMemo(
-    () => tasks.filter((t) => t.dueDate === todayIso),
-    [tasks, todayIso],
-  );
-  const completedToday = useMemo(
-    () => todayTasks.filter((t) => t.completed).length,
-    [todayTasks],
-  );
-
-  const visibleTasks = useMemo(() => {
-    const filtered = tasks.filter((task) => {
-      if (filter === 'active' && task.completed) return false;
-      if (filter === 'done' && !task.completed) return false;
-      if (priorityFilter && task.priority !== priorityFilter) return false;
-      if (categoryFilter && task.category !== categoryFilter) return false;
-      if (dateFilter && task.dueDate !== dateFilter) return false;
-      return true;
-    });
-
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'priority') {
-        return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-      }
-      if (sortBy === 'dueDate') {
-        return a.dueDate.localeCompare(b.dueDate);
-      }
-      return b.createdAt - a.createdAt;
-    });
-  }, [tasks, filter, priorityFilter, categoryFilter, dateFilter, sortBy]);
 
   const viewTranslateY = viewTransition.interpolate({
     inputRange: [0, 1],
@@ -316,8 +185,8 @@ export function TaskManagerScreen() {
             >
               <Header
                 activeView={activeView}
-                completedCount={completedCount}
-                totalCount={tasks.length}
+                completedCount={collection.completedCount}
+                totalCount={collection.tasks.length}
                 colors={colors}
                 onOpenSettings={() => switchView('settings')}
                 onCloseSettings={() => switchView(prevMainView)}
@@ -332,8 +201,8 @@ export function TaskManagerScreen() {
                 {activeView === 'tasks' && (
                   <View style={styles.sectionStack}>
                     <SloshGauge
-                      completedToday={completedToday}
-                      totalToday={todayTasks.length}
+                      completedToday={collection.completedToday}
+                      totalToday={collection.todayTotal}
                       todayLabel={formatShortDate(todayIso)}
                       colors={colors}
                     />
@@ -341,51 +210,31 @@ export function TaskManagerScreen() {
                     <TaskInput
                       todayIso={todayIso}
                       colors={colors}
-                      onAddTask={handleAddTask}
+                      onAddTask={collection.addTask}
                     />
 
                     <FilterBar
-                      filter={filter}
-                      counts={counts}
-                      sortBy={sortBy}
-                      priorityFilter={priorityFilter}
-                      categoryFilter={categoryFilter}
-                      dateFilter={dateFilter}
+                      controls={collection.filterControls}
+                      counts={collection.counts}
                       colors={colors}
-                      onChangeFilter={(next) => {
-                        triggerSelectionHaptic(hapticsEnabled);
-                        setFilter(next);
-                      }}
-                      onCycleSort={handleCycleSort}
-                      onTogglePriority={(pri) => {
-                        triggerSelectionHaptic(hapticsEnabled);
-                        setPriorityFilter((prev) => (prev === pri ? null : pri));
-                      }}
-                      onToggleCategory={(cat) => {
-                        triggerSelectionHaptic(hapticsEnabled);
-                        setCategoryFilter((prev) => (prev === cat ? null : cat));
-                      }}
-                      onClearDateFilter={() => setDateFilter(null)}
                     />
 
                     <View style={styles.taskList}>
-                      {visibleTasks.length === 0 ? (
+                      {collection.visibleTasks.length === 0 ? (
                         <EmptyState
-                          filter={filter}
-                          hasSubFilter={Boolean(
-                            priorityFilter || categoryFilter || dateFilter,
-                          )}
+                          filter={collection.filterControls.filter}
+                          hasSubFilter={collection.hasSubFilter}
                           colors={colors}
                         />
                       ) : (
-                        visibleTasks.map((task) => (
+                        collection.visibleTasks.map((task) => (
                           <TaskItem
                             key={task.id}
                             task={task}
-                            activeFilter={filter}
+                            activeFilter={collection.filterControls.filter}
                             colors={colors}
-                            onToggle={handleToggleTask}
-                            onDelete={handleDeleteTask}
+                            onToggle={collection.toggleTask}
+                            onDelete={collection.deleteTask}
                           />
                         ))
                       )}
@@ -395,7 +244,7 @@ export function TaskManagerScreen() {
 
                 {activeView === 'dashboard' && (
                   <DashboardView
-                    tasks={tasks}
+                    tasks={collection.tasks}
                     todayIso={todayIso}
                     selectedDate={selectedDashboardDate}
                     colors={colors}
@@ -416,8 +265,8 @@ export function TaskManagerScreen() {
                     themeId={themeId}
                     pureBlack={pureBlack}
                     hapticsEnabled={hapticsEnabled}
-                    completedCount={completedCount}
-                    totalCount={tasks.length}
+                    completedCount={collection.completedCount}
+                    totalCount={collection.tasks.length}
                     colors={colors}
                     onChangeColorMode={(mode) => {
                       triggerSelectionHaptic(hapticsEnabled);
@@ -429,25 +278,17 @@ export function TaskManagerScreen() {
                     }}
                     onTogglePureBlack={() => setPureBlack((prev) => !prev)}
                     onToggleHaptics={() => setHapticsEnabled((prev) => !prev)}
-                    onClearCompleted={() => {
-                      triggerLightHaptic(hapticsEnabled);
-                      clearPendingUndo();
-                      setTasks((prev) => prev.filter((t) => !t.completed));
-                    }}
-                    onClearAll={() => {
-                      triggerLightHaptic(hapticsEnabled);
-                      clearPendingUndo();
-                      setTasks([]);
-                    }}
+                    onClearCompleted={collection.clearCompleted}
+                    onClearAll={collection.clearAll}
                   />
                 )}
               </Animated.View>
             </ScrollView>
 
             <UndoToast
-              visible={pendingUndo !== null}
+              visible={collection.canUndo}
               colors={colors}
-              onUndo={handleUndoDelete}
+              onUndo={collection.undoDelete}
             />
 
             {activeView !== 'settings' && (

@@ -1,13 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatIsoDate, parseIsoDate, WEEKDAYS } from '../constants/tasks';
-import { useDirectionalSlideFade } from '../hooks/useDirectionalSlideFade';
+import {
+  type DailyIndex,
+  formatIsoDate,
+  parseIsoDate,
+  WEEKDAYS,
+} from '../constants/tasks';
+import { useSyncedPeriod } from '../hooks/useSyncedPeriod';
 import { RADII, SPACING } from '../theme/tokens';
-import type { Task, ThemeColors } from '../types/task';
+import type { ThemeColors } from '../types/task';
 
 interface CalendarGridProps {
-  tasks: Task[];
+  dailyIndex: DailyIndex;
   todayIso: string;
   selectedDate: string | null;
   colors: ThemeColors;
@@ -35,57 +40,40 @@ const MONTH_NAMES = [
  * vertical completion pole (theme-colored bottom fill for completed, gray track on top).
  */
 export function CalendarGrid({
-  tasks,
+  dailyIndex,
   todayIso,
   selectedDate,
   colors,
   onSelectDate,
   onOpenDayInTasks,
 }: CalendarGridProps) {
-  const initialDate = parseIsoDate(selectedDate ?? todayIso);
-  const [{ year, monthIndex }, setYearMonth] = useState(() => ({
-    year: initialDate.getFullYear(),
-    monthIndex: initialDate.getMonth(),
-  }));
-  const yearMonthRef = useRef({ year, monthIndex });
-  yearMonthRef.current = { year, monthIndex };
-  const { animatedStyle, triggerTransition } = useDirectionalSlideFade();
-
-  useEffect(() => {
-    if (!selectedDate) return;
-    const target = parseIsoDate(selectedDate);
-    const targetYear = target.getFullYear();
-    const targetMonth = target.getMonth();
-    const current = yearMonthRef.current;
-    if (targetYear === current.year && targetMonth === current.monthIndex) {
-      return;
-    }
-
-    const direction: -1 | 1 =
-      targetYear * 12 + targetMonth > current.year * 12 + current.monthIndex
-        ? 1
-        : -1;
-    setYearMonth({ year: targetYear, monthIndex: targetMonth });
-    triggerTransition(direction);
-  }, [selectedDate, triggerTransition]);
-
-  const firstWeekday = new Date(year, monthIndex, 1).getDay();
-  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-
-  const stepMonth = (delta: -1 | 1) => {
-    setYearMonth(({ year: y, monthIndex: m }) => {
+  const {
+    period: { year, monthIndex },
+    step: stepMonth,
+    animatedStyle,
+  } = useSyncedPeriod({
+    anchorIso: todayIso,
+    selectedDate,
+    resolvePeriod: (iso) => {
+      const date = parseIsoDate(iso);
+      return { year: date.getFullYear(), monthIndex: date.getMonth() };
+    },
+    comparePeriods: (a, b) =>
+      a.year * 12 + a.monthIndex - (b.year * 12 + b.monthIndex),
+    stepPeriod: ({ year: y, monthIndex: m }, delta) => {
       const next = m + delta;
       if (next < 0) return { year: y - 1, monthIndex: 11 };
       if (next > 11) return { year: y + 1, monthIndex: 0 };
       return { year: y, monthIndex: next };
-    });
-    triggerTransition(delta);
-  };
+    },
+  });
 
-  const selectedTasks = selectedDate
-    ? tasks.filter((t) => t.dueDate === selectedDate)
-    : [];
-  const selectedDone = selectedTasks.filter((t) => t.completed).length;
+  const firstWeekday = new Date(year, monthIndex, 1).getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+  const selectedSummary = selectedDate ? dailyIndex.get(selectedDate) : undefined;
+  const selectedTotal = selectedSummary?.total ?? 0;
+  const selectedDone = selectedSummary?.completed ?? 0;
 
   return (
     <View
@@ -139,9 +127,9 @@ export function CalendarGrid({
         {Array.from({ length: daysInMonth }, (_, i) => {
           const day = i + 1;
           const iso = formatIsoDate(new Date(year, monthIndex, day));
-          const dayTasks = tasks.filter((t) => t.dueDate === iso);
-          const total = dayTasks.length;
-          const done = dayTasks.filter((t) => t.completed).length;
+          const summary = dailyIndex.get(iso);
+          const total = summary?.total ?? 0;
+          const done = summary?.completed ?? 0;
           const donePct = total > 0 ? Math.round((done / total) * 100) : 0;
           const isSelected = selectedDate === iso;
 
@@ -196,7 +184,7 @@ export function CalendarGrid({
       <View style={[styles.footer, { borderTopColor: colors.hairline }]}>
         <Text style={[styles.calloutText, { color: colors.midGray }]}>
           {selectedDate
-            ? `${selectedDate} · ${selectedDone}/${selectedTasks.length} done`
+            ? `${selectedDate} · ${selectedDone}/${selectedTotal} done`
             : 'All days · Tap a day to inspect'}
         </Text>
 

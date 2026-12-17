@@ -50,6 +50,37 @@ export function getWeekSundayIso(iso: string): string {
   );
 }
 
+export interface DaySummary {
+  total: number;
+  completed: number;
+  active: number;
+  tasks: Task[];
+}
+
+export type DailyIndex = ReadonlyMap<string, DaySummary>;
+
+/** Indexes Tasks by dueDate in a single pass for O(1) Dashboard day lookups. */
+export function indexTasksByDate(tasks: readonly Task[]): DailyIndex {
+  const map = new Map<string, DaySummary>();
+  for (const task of tasks) {
+    const existing = map.get(task.dueDate);
+    if (existing) {
+      existing.total += 1;
+      if (task.completed) existing.completed += 1;
+      else existing.active += 1;
+      existing.tasks.push(task);
+    } else {
+      map.set(task.dueDate, {
+        total: 1,
+        completed: task.completed ? 1 : 0,
+        active: task.completed ? 0 : 1,
+        tasks: [task],
+      });
+    }
+  }
+  return map;
+}
+
 /** Exact DST-safe integer week difference between `targetIso`'s Sunday and `baseIso`'s Sunday. */
 export function getWeekOffset(targetIso: string, baseIso: string): number {
   const toUtcSundayMs = (d: Date) =>

@@ -8,30 +8,20 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, PRIORITIES } from '../constants/tasks';
+import type { TaskCollectionFilterControls } from '../hooks/useTaskCollection';
 import { RADII, SPACING } from '../theme/tokens';
 import type {
   SortOption,
-  TaskCategory,
   TaskFilter,
-  TaskPriority,
   ThemeColors,
 } from '../types/task';
 import { AnimatedCollapsible } from './AnimatedCollapsible';
 import { OptionChip } from './OptionChip';
 
 interface FilterBarProps {
-  filter: TaskFilter;
+  controls: TaskCollectionFilterControls;
   counts: { all: number; active: number; done: number };
-  sortBy: SortOption;
-  priorityFilter: TaskPriority | null;
-  categoryFilter: TaskCategory | null;
-  dateFilter: string | null;
   colors: ThemeColors;
-  onChangeFilter: (next: TaskFilter) => void;
-  onCycleSort: () => void;
-  onTogglePriority: (pri: TaskPriority) => void;
-  onToggleCategory: (cat: TaskCategory) => void;
-  onClearDateFilter: () => void;
 }
 
 const STATUS_TABS: readonly TaskFilter[] = ['all', 'active', 'done'];
@@ -43,19 +33,22 @@ const SORT_LABELS: Record<SortOption, string> = {
 };
 
 export function FilterBar({
-  filter,
+  controls,
   counts,
-  sortBy,
-  priorityFilter,
-  categoryFilter,
-  dateFilter,
   colors,
-  onChangeFilter,
-  onCycleSort,
-  onTogglePriority,
-  onToggleCategory,
-  onClearDateFilter,
 }: FilterBarProps) {
+  const {
+    filter,
+    sortBy,
+    priorityFilter,
+    categoryFilter,
+    dateFilter,
+    onChangeFilter,
+    onCycleSort,
+    onTogglePriority,
+    onToggleCategory,
+    onClearDateFilter,
+  } = controls;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [trackWidth, setTrackWidth] = useState(0);
   const slideAnim = useRef(new Animated.Value(STATUS_TABS.indexOf(filter))).current;

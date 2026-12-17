@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatShortDate } from '../constants/tasks';
+import { formatShortDate, indexTasksByDate } from '../constants/tasks';
 import { RADII, SPACING } from '../theme/tokens';
 import type {
   Task,
@@ -37,8 +37,9 @@ export function DashboardView({
   onClearDate,
   onDrillToTasks,
 }: DashboardViewProps) {
+  const dailyIndex = useMemo(() => indexTasksByDate(tasks), [tasks]);
   const scopedTasks = selectedDate
-    ? tasks.filter((t) => t.dueDate === selectedDate)
+    ? dailyIndex.get(selectedDate)?.tasks ?? []
     : tasks;
 
   const total = scopedTasks.length;
@@ -137,7 +138,7 @@ export function DashboardView({
       </View>
 
       <WeeklySparklineChart
-        tasks={tasks}
+        dailyIndex={dailyIndex}
         todayIso={todayIso}
         selectedDate={selectedDate}
         colors={colors}
@@ -145,7 +146,7 @@ export function DashboardView({
       />
 
       <CalendarGrid
-        tasks={tasks}
+        dailyIndex={dailyIndex}
         todayIso={todayIso}
         selectedDate={selectedDate}
         colors={colors}
